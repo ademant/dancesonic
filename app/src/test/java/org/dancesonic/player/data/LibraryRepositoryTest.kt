@@ -363,6 +363,35 @@ class LibraryRepositoryTest {
             assertEquals(1203, result.rowsWritten)
         }
 
+    @Test
+    fun `a sync keeps the listener's tempo on a song`() =
+        runBlocking(Dispatchers.IO) {
+            enqueueSmallLibrary()
+            LibraryRepository(db, NoDanceMetadataSource, clock = { 1_000L }).sync(server.client)
+            db.trackDao().setUserBpm("s-1", 132)
+
+            enqueueSmallLibrary()
+            LibraryRepository(db, NoDanceMetadataSource, clock = { 2_000L }).sync(server.client)
+
+            assertEquals(132, db.trackDao().get("s-1")?.userBpm)
+        }
+
+    @Test
+    fun `a personal tempo from the account becomes the effective tempo`() =
+        runBlocking(Dispatchers.IO) {
+            server.enqueueJson(ARTISTS)
+            server.enqueueJson(ALBUM_LIST_ONE)
+            server.enqueueJson(EMPTY_ALBUM_LIST)
+            server.enqueueSongsOf(ALBUM_WITH_USER_BPM)
+
+            LibraryRepository(db, NoDanceMetadataSource, clock = { 1_000L }).sync(server.client)
+
+            assertEquals(126, db.trackDao().get("s-1")?.userBpm)
+            val row = db.trackDao().getAllWithTempo(listOf("s-1")).single()
+            assertEquals(126, row.tempoBpm)
+            assertNull(row.track.bpm)
+        }
+
     private fun enqueueSmallLibrary() {
         server.enqueueJson(ARTISTS)
         server.enqueueJson(ALBUM_LIST_ONE)
@@ -383,6 +412,11 @@ class LibraryRepositoryTest {
             "artist":"Ada","year":1999,"song":[
               {"id":"s-1","title":"One","track":1,"duration":200,"musicBrainzId":"rec-mbid-1"},
               {"id":"s-2","title":"Two","track":2,"duration":180}
+            ]}}}"""
+
+        const val ALBUM_WITH_USER_BPM = """{"subsonic-response":{"status":"ok","album":{"id":"al-1","name":"Night",
+            "artist":"Ada","year":1999,"song":[
+              {"id":"s-1","title":"One","track":1,"duration":200,"userBpm":126}
             ]}}}"""
 
         const val ALBUM_WITHOUT_SECOND_SONG = """{"subsonic-response":{"status":"ok","album":{"id":"al-1",

@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.dancesonic.player.AppContainer
+import org.dancesonic.player.playback.PlaybackMath
 import org.dancesonic.player.playback.PlaybackSettings
 import org.dancesonic.player.playback.TempoMode
 
@@ -25,6 +26,18 @@ class PlaybackSettingsViewModel(
     fun setMultiplier(multiplier: Float) = update { it.copy(multiplier = multiplier) }
 
     fun setTargetBpm(bpm: Int) = update { it.copy(targetBpm = bpm) }
+
+    /**
+     * Uses [bpm] as the playback target and switches to BPM mode in one save. A tap tempo is the tempo of the track,
+     * so starting it at that value plays at its natural speed.
+     */
+    fun applyTappedBpm(bpm: Int) =
+        update {
+            it.copy(
+                tempoMode = TempoMode.Bpm,
+                targetBpm = bpm.coerceIn(PlaybackMath.MIN_TARGET_BPM, PlaybackMath.MAX_TARGET_BPM),
+            )
+        }
 
     fun setKeepTempoForNextTrack(keep: Boolean) = update { it.copy(keepTempoForNextTrack = keep) }
 

@@ -61,8 +61,9 @@ class LibraryScreensTest {
         val library = host.create { LibraryViewModel(container) }
         val playlists = host.create { PlaylistViewModel(container) }
         val connect = host.create { ConnectViewModel(container) }
+        val playback = host.create { PlaybackSettingsViewModel(container) }
         composeRule.setContent {
-            MaterialTheme { LibraryScreen(library, container.player, playlists, connect) }
+            MaterialTheme { LibraryScreen(library, container.player, playlists, connect, playback) }
         }
 
         composeRule.waitUntilAtLeastOneExists(hasText("A · 1"))
@@ -81,8 +82,9 @@ class LibraryScreensTest {
         val library = host.create { LibraryViewModel(container) }
         val playlists = host.create { PlaylistViewModel(container) }
         val connect = host.create { ConnectViewModel(container) }
+        val playback = host.create { PlaybackSettingsViewModel(container) }
         composeRule.setContent {
-            MaterialTheme { LibraryScreen(library, container.player, playlists, connect) }
+            MaterialTheme { LibraryScreen(library, container.player, playlists, connect, playback) }
         }
 
         composeRule.waitUntilAtLeastOneExists(hasText("A · 1"))
@@ -106,8 +108,9 @@ class LibraryScreensTest {
         }
         val library = host.create { LibraryViewModel(container) }
         val playlists = host.create { PlaylistViewModel(container) }
+        val playback = host.create { PlaybackSettingsViewModel(container) }
         composeRule.setContent {
-            MaterialTheme { DanceScreen(library, container.player, playlists, onOpenConfig = {}) }
+            MaterialTheme { DanceScreen(library, container.player, playlists, playback, onOpenConfig = {}) }
         }
 
         composeRule.waitUntilAtLeastOneExists(hasText("W · 1"))

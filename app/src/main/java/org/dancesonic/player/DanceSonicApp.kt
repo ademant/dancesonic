@@ -40,6 +40,7 @@ import org.dancesonic.player.data.Scrobbles
 import org.dancesonic.player.data.SyncStateStore
 import org.dancesonic.player.data.SyncTimings
 import org.dancesonic.player.data.TrackRefreshThrottle
+import org.dancesonic.player.data.UserBpmEditor
 import org.dancesonic.player.data.db.DanceSonicDatabase
 import org.dancesonic.player.data.db.TrackEntity
 import org.dancesonic.player.playback.AudioCache
@@ -76,6 +77,7 @@ import org.dancesonic.player.subsonic.ServerSettings
 import org.dancesonic.player.subsonic.SubsonicClient
 import org.dancesonic.player.subsonic.SubsonicException
 import org.dancesonic.player.subsonic.SubsonicHttp
+import org.dancesonic.player.subsonic.UserBpmReporter
 import org.dancesonic.player.subsonic.streamUrl
 import org.dancesonic.player.subsonic.supports
 import java.util.concurrent.ConcurrentHashMap
@@ -278,6 +280,15 @@ class AppContainer(
             timings = if (BuildConfig.DEBUG) LogcatSyncTimings() else SyncTimings.None,
         )
     val playlists = PlaylistRepository(database)
+
+    /** The listener's own tempos: written locally at once, then saved to their folksonic account. */
+    val userBpms =
+        UserBpmEditor(
+            database,
+            currentServer = { currentSettings },
+            reporterFor = { UserBpmReporter(it, httpClient) },
+            scope = appScope,
+        )
 
     /** The playback choices, kept in memory so the player reads them without waiting for the store. */
     @Volatile

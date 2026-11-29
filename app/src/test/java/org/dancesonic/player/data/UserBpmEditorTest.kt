@@ -1,0 +1,145 @@
+package org.dancesonic.player.data
+
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.dancesonic.player.data.db.AlbumEntity
+import org.dancesonic.player.data.db.ArtistEntity
+import org.dancesonic.player.data.db.DanceSonicDatabase
+import org.dancesonic.player.data.db.TrackEntity
+import org.dancesonic.player.subsonic.UserBpmReporter
+import org.dancesonic.player.testsupport.TestSubsonicServer
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class UserBpmEditorTest {
+    private val dispatcher = UnconfinedTestDispatcher()
+    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
+    private lateinit var db: DanceSonicDatabase
+    private lateinit var server: TestSubsonicServer
+
+    @Before
+    fun setUp() {
+        db =
+            Room
+                .inMemoryDatabaseBuilder(
+                    ApplicationProvider.getApplicationContext(),
+                    DanceSonicDatabase::class.java,
+                ).allowMainThreadQueries()
+                .build()
+        server = TestSubsonicServer()
+    }
+
+    @After
+    fun tearDown() {
+        server.close()
+        db.close()
+    }
+
+    @Test
+    fun `a tap is stored locally and saved to the caller's account`() =
+        runTest {
+            seedTrack()
+            server.enqueueJson(OK)
+            val editor = editor()
+            editor.set("s-1", 124)
+
+            assertEquals(userBpmSaved(124), editor.message.first { it != null })
+            assertEquals(124, db.trackDao().get("s-1")?.userBpm)
+            assertEquals(
+                "124",
+                server.server
+                    .takeRequest()
+                    .url
+                    .queryParameter("bpm"),
+            )
+        }
+
+    @Test
+    fun `clearing sends bpm zero and drops the local value`() =
+        runTest {
+            seedTrack()
+            server.enqueueJson(OK)
+            val editor = editor()
+            editor.set("s-1", 132)
+            editor.message.first { it != null }
+            server.server.takeRequest()
+            server.enqueueJson(OK)
+
+            editor.clear("s-1")
+
+            assertEquals(USER_BPM_CLEARED, editor.message.first { it == USER_BPM_CLEARED })
+            assertEquals(null, db.trackDao().get("s-1")?.userBpm)
+            assertEquals(
+                "0",
+                server.server
+                    .takeRequest()
+                    .url
+                    .queryParameter("bpm"),
+            )
+        }
+
+    @Test
+    fun `without a server the tempo still changes on the phone`() =
+        runTest {
+            seedTrack()
+            val editor =
+                UserBpmEditor(
+                    db,
+                    currentServer = { null },
+                    reporterFor = { error("no reporter without a server") },
+                    scope = scope,
+                    io = dispatcher,
+                )
+            editor.set("s-1", 126)
+
+            assertEquals(USER_BPM_LOCAL_ONLY, editor.message.first { it != null })
+            assertEquals(126, db.trackDao().get("s-1")?.userBpm)
+        }
+
+    private fun editor(): UserBpmEditor =
+        UserBpmEditor(
+            db,
+            currentServer = { server.settings },
+            reporterFor = { UserBpmReporter(it, server.http) },
+            scope = scope,
+            io = dispatcher,
+        )
+
+    private suspend fun seedTrack() {
+        db.artistDao().upsertAll(listOf(ArtistEntity("ar-1", "Ada", syncedAt = 1L)))
+        db.albumDao().upsertAll(listOf(AlbumEntity("al-1", "ar-1", "Night", 1999, syncedAt = 1L)))
+        db.trackDao().upsertAll(
+            listOf(
+                TrackEntity(
+                    id = "s-1",
+                    albumId = "al-1",
+                    artistName = "Ada",
+                    title = "One",
+                    trackNumber = 1,
+                    durationSec = 200,
+                    mbid = null,
+                    syncedAt = 1L,
+                    bpm = 118,
+                ),
+            ),
+        )
+    }
+
+    private companion object {
+        const val OK = """{"subsonic-response":{"status":"ok"}}"""
+    }
+}

@@ -110,6 +110,23 @@ class TrackTempoTest {
         )
     }
 
+    @Test
+    fun `the listener's own tempo wins over the server's tempo`() =
+        runBlocking(Dispatchers.IO) {
+            seedTrack(id = "s-1", mbid = "rec-1", bpm = 118)
+            db.trackDao().setUserBpm("s-1", 132)
+
+            val row =
+                db
+                    .trackDao()
+                    .observeByAlbumWithTempo("al-1")
+                    .first()
+                    .single()
+            assertEquals(132, row.tempoBpm)
+            assertEquals(118, row.track.bpm)
+            assertEquals(132, row.track.userBpm)
+        }
+
     private companion object {
         const val ARTISTS =
             """{"subsonic-response":{"status":"ok","artists":{"index":[{"name":"A",""" +

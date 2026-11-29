@@ -729,6 +729,20 @@ class LibraryViewModel(
         return container.library.trackDetail(id)
     }
 
+    /** What the last personal-tempo change said: whether it was saved to the account or stays on the phone. */
+    val bpmMessage: StateFlow<String?> = container.userBpms.message
+
+    /** Saves [bpm] as the listener's own tempo for [id] and applies it to playback through the settings view model. */
+    fun setPersonalBpm(
+        id: String,
+        bpm: Int,
+    ) = container.userBpms.set(id, bpm)
+
+    /** Removes the listener's tempo for [id], so the library's tempo is used again. */
+    fun clearPersonalBpm(id: String) = container.userBpms.clear(id)
+
+    fun clearBpmMessage() = container.userBpms.clearMessage()
+
     /** Which albums and playlists are kept on the phone; see [KeepOfflineToggle]. */
     val keptCollections = container.keptCollections
 

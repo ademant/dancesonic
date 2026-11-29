@@ -163,6 +163,7 @@ fun DanceSonicRoot(container: AppContainer) {
                             container.player,
                             playlistVm,
                             connectVm,
+                            playbackVm,
                             onOpenConfig = { showConfig = true },
                         )
                     Tab.Dance ->
@@ -170,6 +171,7 @@ fun DanceSonicRoot(container: AppContainer) {
                             libraryVm,
                             container.player,
                             playlistVm,
+                            playbackVm,
                             onOpenConfig = { showConfig = true },
                         )
                     Tab.Playlists -> PlaylistsScreen(playlistVm, onOpenConfig = { showConfig = true })

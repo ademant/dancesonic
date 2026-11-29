@@ -58,6 +58,8 @@ data class TrackEntity(
     val syncedAt: Long,
     /** Tempo from the server's own library (folksonic). Null when the file has none; DanceBrainz is the fallback. */
     val bpm: Int? = null,
+    /** Tempo tapped by the listener and saved to their account. Takes precedence over [bpm] for playback. */
+    val userBpm: Int? = null,
     /** ReplayGain track gain in dB, from the server. Null when the file has none. */
     val trackGain: Double? = null,
     /** ReplayGain track peak, linear. Null when the file has none. */

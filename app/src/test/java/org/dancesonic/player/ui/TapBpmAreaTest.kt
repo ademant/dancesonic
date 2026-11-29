@@ -1,0 +1,62 @@
+package org.dancesonic.player.ui
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class TapBpmAreaTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @Test
+    fun `three taps on the beat offer a tempo that can be set`() {
+        var now = 0L
+        var saved: Int? = null
+        composeRule.setContent {
+            MaterialTheme {
+                Box(Modifier.width(280.dp)) {
+                    TapBpmArea(
+                        trackId = "s-1",
+                        savedBpm = null,
+                        onSet = { saved = it },
+                        onClear = {},
+                        message = null,
+                        nowMs = { now },
+                    )
+                }
+            }
+        }
+        val tapArea = composeRule.onNodeWithContentDescription(TAP_DESCRIPTION)
+        tapArea.assertIsDisplayed()
+
+        tapArea.performClick()
+        now = 500L
+        tapArea.performClick()
+        now = 1_000L
+        tapArea.performClick()
+
+        composeRule.onNodeWithText("120 BPM").assertIsDisplayed()
+        composeRule.onNodeWithText("Set my BPM").assertIsEnabled().performClick()
+        assertEquals(120, saved)
+    }
+
+    private companion object {
+        const val TAP_DESCRIPTION = "Tap the beat to guess this track's tempo"
+    }
+}

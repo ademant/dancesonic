@@ -95,10 +95,10 @@ interface TrackDao {
     )
     fun observeDanceTypeCounts(): Flow<List<DanceTypeCount>>
 
-    /** The tracks of an album with their tempo. The tempo is folksonic's only; DanceBrainz has none. */
+    /** The tracks of an album with their tempo: the listener's own value, or the server's. */
     @Query(
         """
-        SELECT t.*, t.bpm AS tempoBpm
+        SELECT t.*, COALESCE(t.userBpm, t.bpm) AS tempoBpm
         FROM track t
         WHERE t.albumId = :albumId
         ORDER BY t.trackNumber, t.title COLLATE NOCASE
@@ -109,7 +109,7 @@ interface TrackDao {
     /** The given tracks with their tempo, for playing a playlist. */
     @Query(
         """
-        SELECT t.*, t.bpm AS tempoBpm
+        SELECT t.*, COALESCE(t.userBpm, t.bpm) AS tempoBpm
         FROM track t
         WHERE t.id IN (:ids)
         """,
@@ -119,7 +119,7 @@ interface TrackDao {
     /** Tracks of one dance type with their tempo, as [observeByAlbumWithTempo]. */
     @Query(
         """
-        SELECT t.*, t.bpm AS tempoBpm
+        SELECT t.*, COALESCE(t.userBpm, t.bpm) AS tempoBpm
         FROM track t
         INNER JOIN dance_metadata d ON d.mbid = t.mbid
         WHERE d.danceType = :danceType
@@ -137,6 +137,13 @@ interface TrackDao {
 
     @Query("SELECT id FROM track")
     suspend fun allIds(): List<String>
+
+    /** Sets the listener's own tempo, or clears it with null. */
+    @Query("UPDATE track SET userBpm = :bpm WHERE id = :id")
+    suspend fun setUserBpm(
+        id: String,
+        bpm: Int?,
+    )
 
     @Upsert
     suspend fun upsertAll(tracks: List<TrackEntity>)
@@ -167,7 +174,7 @@ interface TrackDao {
     suspend fun totalsByAlbum(): List<AlbumSongTotals>
 }
 
-/** A track with the tempo to show: folksonic's, or DanceBrainz's when folksonic has none. Null when neither has one. */
+/** A track with the tempo to show: the listener's own, or folksonic's. Null when neither has one. */
 data class TrackWithTempo(
     @Embedded val track: TrackEntity,
     val tempoBpm: Int?,

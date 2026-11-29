@@ -51,11 +51,13 @@ import kotlin.random.Random
 
 /** Library hierarchy: Artist → Release → Track. Back navigates up one level. */
 @Composable
+@Suppress("LongParameterList") // One view model per section of the screen; the root is the only caller.
 fun LibraryScreen(
     vm: LibraryViewModel,
     player: PlayerController,
     playlistVm: PlaylistViewModel,
     connectVm: ConnectViewModel,
+    playbackVm: PlaybackSettingsViewModel,
     onOpenConfig: () -> Unit = {},
 ) {
     var artistId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -98,6 +100,7 @@ fun LibraryScreen(
                         onPlay = { index -> player.play(tracks, index) },
                         playlistVm = playlistVm,
                         libraryVm = vm,
+                        playbackVm = playbackVm,
                         listState = keptListState(vm, "tracks:$openAlbum"),
                     )
                 }
@@ -172,11 +175,13 @@ private fun AlbumList(
 }
 
 @Composable
+@Suppress("LongParameterList") // Shared by the Library and Dance screens; each argument is used by a row.
 private fun TrackList(
     tracks: List<TrackWithTempo>,
     onPlay: (Int) -> Unit,
     playlistVm: PlaylistViewModel,
     libraryVm: LibraryViewModel,
+    playbackVm: PlaybackSettingsViewModel,
     listState: LazyListState,
 ) {
     var addingTrack by remember { mutableStateOf<TrackWithTempo?>(null) }
@@ -213,6 +218,7 @@ private fun TrackList(
         TrackPreviewDialog(
             trackId = row.track.id,
             libraryVm = libraryVm,
+            playbackVm = playbackVm,
             onPlay = { onPlay(tracks.indexOf(row)) },
             onDismiss = { previewing = null },
         )
@@ -220,10 +226,12 @@ private fun TrackList(
 }
 
 @Composable
+@Suppress("LongParameterList") // One view model per section of the screen; the root is the only caller.
 fun DanceScreen(
     vm: LibraryViewModel,
     player: PlayerController,
     playlistVm: PlaylistViewModel,
+    playbackVm: PlaybackSettingsViewModel,
     onOpenConfig: () -> Unit,
     // Starts a list at an index as the new queue. A parameter so tests can see what Play and a row tap start.
     play: (List<TrackWithTempo>, Int) -> Unit = player::play,
@@ -289,6 +297,7 @@ fun DanceScreen(
                     onPlay = { index -> play(shown, index) },
                     playlistVm = playlistVm,
                     libraryVm = vm,
+                    playbackVm = playbackVm,
                     listState = listState,
                 )
             }
