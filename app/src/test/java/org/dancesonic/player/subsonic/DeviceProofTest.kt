@@ -3,7 +3,7 @@ package org.dancesonic.player.subsonic
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import okhttp3.mockwebserver.MockResponse
+import mockwebserver3.MockResponse
 import org.dancesonic.player.testsupport.SoftwareDeviceSigner
 import org.dancesonic.player.testsupport.TestSubsonicServer
 import org.junit.Assert.assertEquals
@@ -94,7 +94,7 @@ class DeviceProofTest {
                     .newBuilder()
                     .addInterceptor(DeviceProofInterceptor({ device }, { signer }))
                     .build()
-            server.enqueue(MockResponse().setBody("{}"))
+            server.enqueue(MockResponse.Builder().body("{}").build())
 
             http
                 .newCall(
@@ -106,7 +106,7 @@ class DeviceProofTest {
                 .close()
 
             val sent = server.server.takeRequest()
-            val proof = sent.getHeader("DPoP")!!
+            val proof = sent.headers["DPoP"]!!
             val claims = json(proof.split('.')[1])
             assertEquals("GET", claims["htm"]!!.jsonPrimitive.content)
             assertEquals(server.server.url("/rest/ping.view").toString(), claims["htu"]!!.jsonPrimitive.content)

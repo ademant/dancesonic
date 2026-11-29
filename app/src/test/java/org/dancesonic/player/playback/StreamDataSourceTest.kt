@@ -5,9 +5,9 @@ import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
 import okhttp3.OkHttpClient
-import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -29,7 +29,7 @@ class StreamDataSourceTest {
 
     @After
     fun stop() {
-        server.shutdown()
+        server.close()
     }
 
     private fun streamUri(): Uri = Uri.parse(server.url("/stream").toString())
@@ -39,10 +39,12 @@ class StreamDataSourceTest {
     @Test
     fun `the first request for a whole file asks for bytes from zero, once`() {
         server.enqueue(
-            MockResponse()
-                .setResponseCode(206)
+            MockResponse
+                .Builder()
+                .code(206)
                 .setHeader("Content-Range", "bytes 0-2/3")
-                .setBody("abc"),
+                .body("abc")
+                .build(),
         )
         val source = factory().createDataSource()
         source.open(DataSpec(streamUri()))
@@ -55,10 +57,12 @@ class StreamDataSourceTest {
     @Test
     fun `a ranged request keeps its own range, with no second Range header`() {
         server.enqueue(
-            MockResponse()
-                .setResponseCode(206)
+            MockResponse
+                .Builder()
+                .code(206)
                 .setHeader("Content-Range", "bytes 10-12/13")
-                .setBody("klm"),
+                .body("klm")
+                .build(),
         )
         val source = factory().createDataSource()
         source.open(DataSpec(streamUri(), 10L, C.LENGTH_UNSET.toLong()))
@@ -70,7 +74,14 @@ class StreamDataSourceTest {
 
     @Test
     fun `with the size known, the first request is bounded to the end of the file`() {
-        server.enqueue(MockResponse().setResponseCode(206).setHeader("Content-Range", "bytes 0-5/6").setBody("abcdef"))
+        server.enqueue(
+            MockResponse
+                .Builder()
+                .code(206)
+                .setHeader("Content-Range", "bytes 0-5/6")
+                .body("abcdef")
+                .build(),
+        )
         val source = StreamDataSource.Factory(OkHttpDataSource.Factory(OkHttpClient())) { 6L }.createDataSource()
         source.open(
             DataSpec
@@ -87,7 +98,14 @@ class StreamDataSourceTest {
 
     @Test
     fun `with the size known, a request from a position stops at the end of the file`() {
-        server.enqueue(MockResponse().setResponseCode(206).setHeader("Content-Range", "bytes 4-5/6").setBody("ef"))
+        server.enqueue(
+            MockResponse
+                .Builder()
+                .code(206)
+                .setHeader("Content-Range", "bytes 4-5/6")
+                .body("ef")
+                .build(),
+        )
         val source = StreamDataSource.Factory(OkHttpDataSource.Factory(OkHttpClient())) { 6L }.createDataSource()
         source.open(
             DataSpec

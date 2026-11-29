@@ -4,8 +4,8 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import mockwebserver3.MockResponse
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.mockwebserver.MockResponse
 import org.dancesonic.player.dance.DanceBrainzRatingsClient
 import org.dancesonic.player.dance.DanceBrainzTagsClient
 import org.dancesonic.player.dance.DanceSuggestion
@@ -80,7 +80,12 @@ class DanceBrainzEditsTest {
     private fun seedShown(vararg names: String) =
         runBlocking { db.danceMetadataDao().replaceFor(mbid, names.toList(), fetchedAt = now) }
 
-    private fun json(body: String): MockResponse = MockResponse().setResponseCode(200).setBody(body)
+    private fun json(body: String): MockResponse =
+        MockResponse
+            .Builder()
+            .code(200)
+            .body(body)
+            .build()
 
     private fun tag(
         id: Long,
@@ -95,7 +100,7 @@ class DanceBrainzEditsTest {
 
     @Test
     fun `a rating is shown at once, sent, and no longer queued once DanceBrainz confirms it`() {
-        server.enqueue(MockResponse().setResponseCode(204))
+        server.enqueue(MockResponse.Builder().code(204).build())
         val repo = edits()
 
         runBlocking { repo.rate(mbid, 4) }
@@ -109,7 +114,7 @@ class DanceBrainzEditsTest {
 
     @Test
     fun `a clear is sent as a delete and shows no rating`() {
-        server.enqueue(MockResponse().setResponseCode(204))
+        server.enqueue(MockResponse.Builder().code(204).build())
         val repo = edits()
 
         runBlocking { repo.clearRating(mbid) }
@@ -134,7 +139,13 @@ class DanceBrainzEditsTest {
 
     @Test
     fun `a rating the server rejects is kept in the queue with its error`() {
-        server.enqueue(MockResponse().setResponseCode(400).setBody("{}"))
+        server.enqueue(
+            MockResponse
+                .Builder()
+                .code(400)
+                .body("{}")
+                .build(),
+        )
         val repo = edits()
 
         runBlocking { repo.rate(mbid, 5) }
@@ -153,7 +164,7 @@ class DanceBrainzEditsTest {
         assertEquals(1, queued())
 
         base = server.server.url("/").toString()
-        server.enqueue(MockResponse().setResponseCode(204))
+        server.enqueue(MockResponse.Builder().code(204).build())
         val remaining = runBlocking { repo.flush() }
 
         assertEquals(0, remaining)
@@ -264,17 +275,23 @@ class DanceBrainzEditsTest {
 
         val request = server.server.takeRequest()
         assertEquals("POST", request.method)
-        assertEquals("/api/v1/recordings/$mbid/tags", request.requestUrl?.encodedPath)
+        assertEquals("/api/v1/recordings/$mbid/tags", request.url.encodedPath)
         assertEquals(
             """{"tags":[{"type":"dance","path":"gavotte/gavotte des montagnes","qualifier":"disco"}]}""",
-            request.body.readUtf8(),
+            request.body?.utf8().orEmpty(),
         )
         assertEquals(0, queued())
     }
 
     @Test
     fun `a dance held by a moderated server stays in the queue as pending review and is not sent again`() {
-        server.enqueue(MockResponse().setResponseCode(202).setBody("""{"change":{"status":"pending"}}"""))
+        server.enqueue(
+            MockResponse
+                .Builder()
+                .code(202)
+                .body("""{"change":{"status":"pending"}}""")
+                .build(),
+        )
         val repo = edits()
 
         runBlocking { repo.addDance(mbid, DanceSuggestion("valse", "valse"), "both") }
@@ -298,8 +315,8 @@ class DanceBrainzEditsTest {
         assertEquals("GET", server.server.takeRequest().method)
         val replace = server.server.takeRequest()
         assertEquals("PUT", replace.method)
-        assertEquals("type=dance", replace.requestUrl?.encodedQuery)
-        assertEquals("""{"tags":[{"tag_id":2,"qualifier":"learn"}]}""", replace.body.readUtf8())
+        assertEquals("type=dance", replace.url.encodedQuery)
+        assertEquals("""{"tags":[{"tag_id":2,"qualifier":"learn"}]}""", replace.body?.utf8().orEmpty())
         assertEquals(0, queued())
     }
 
@@ -341,7 +358,13 @@ class DanceBrainzEditsTest {
     fun `a dance removal held by a moderated server is pending review`() {
         seedShown("gavotte", "valse")
         server.enqueue(json(tracks(tag(1, "gavotte", "both"), tag(2, "valse", "learn"))))
-        server.enqueue(MockResponse().setResponseCode(202).setBody("""{"change":{"status":"pending"}}"""))
+        server.enqueue(
+            MockResponse
+                .Builder()
+                .code(202)
+                .body("""{"change":{"status":"pending"}}""")
+                .build(),
+        )
         val repo = edits()
 
         runBlocking { repo.removeDance(mbid, "gavotte") }

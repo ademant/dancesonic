@@ -53,8 +53,8 @@ class ScrobblesTest {
     private fun takeTime(): String? =
         server.server
             .takeRequest()
-            .requestUrl
-            ?.queryParameter("time")
+            .url
+            .queryParameter("time")
 
     @Test
     fun `an accepted play is sent with the time it started, then removed`() =
@@ -63,7 +63,7 @@ class ScrobblesTest {
 
             scrobbles.record("song-a", 1_000L)
 
-            val url = server.server.takeRequest().requestUrl!!
+            val url = server.server.takeRequest().url
             assertEquals("/rest/scrobble.view", url.encodedPath)
             assertEquals("song-a", url.queryParameter("id"))
             assertEquals("1000", url.queryParameter("time"))
@@ -104,15 +104,15 @@ class ScrobblesTest {
                 "missing-song",
                 server.server
                     .takeRequest()
-                    .requestUrl
-                    ?.queryParameter("id"),
+                    .url
+                    .queryParameter("id"),
             )
             assertEquals(
                 "song-b",
                 server.server
                     .takeRequest()
-                    .requestUrl
-                    ?.queryParameter("id"),
+                    .url
+                    .queryParameter("id"),
             )
         }
 

@@ -84,7 +84,12 @@ class LocalNetworkAccessTest {
     fun `this device and public servers do not need the permission`() {
         LocalNetworkAccess.install { false }
         TestSubsonicServer().use { server ->
-            server.enqueue(okhttp3.mockwebserver.MockResponse().setBody("{}"))
+            server.enqueue(
+                mockwebserver3.MockResponse
+                    .Builder()
+                    .body("{}")
+                    .build(),
+            )
             val plain = SubsonicHttp.okHttpClient { null }
             // localhost: the TLS check fails later, but the local network check lets it through.
             val error = runCatching { plain.newCall(Request.Builder().url(server.server.url("/")).build()).execute() }

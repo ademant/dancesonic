@@ -38,7 +38,7 @@ class FolksonicFeedTest {
                 "/rest/tinysonicLibraryInfo.view",
                 fake.server
                     .takeRequest()
-                    .requestUrl!!
+                    .url
                     .encodedPath,
             )
         }
@@ -51,11 +51,11 @@ class FolksonicFeedTest {
 
             val changes = client.libraryChanges(since = 500L)
 
-            val first = fake.server.takeRequest().requestUrl!!
+            val first = fake.server.takeRequest().url
             assertEquals("500", first.queryParameter("since"))
             assertEquals("500", first.queryParameter("size"))
             assertNull(first.queryParameter("cursor"))
-            val second = fake.server.takeRequest().requestUrl!!
+            val second = fake.server.takeRequest().url
             assertEquals("c1", second.queryParameter("cursor"))
             assertNull(second.queryParameter("since"))
 
@@ -78,7 +78,7 @@ class FolksonicFeedTest {
             assertNull(
                 fake.server
                     .takeRequest()
-                    .requestUrl!!
+                    .url
                     .queryParameter("since"),
             )
         }

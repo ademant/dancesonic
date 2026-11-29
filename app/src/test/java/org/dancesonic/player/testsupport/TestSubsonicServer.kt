@@ -7,12 +7,12 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import mockwebserver3.Dispatcher
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import mockwebserver3.QueueDispatcher
+import mockwebserver3.RecordedRequest
 import okhttp3.OkHttpClient
-import okhttp3.mockwebserver.Dispatcher
-import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
-import okhttp3.mockwebserver.QueueDispatcher
-import okhttp3.mockwebserver.RecordedRequest
 import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
 import org.dancesonic.player.subsonic.ApiKeyInterceptor
@@ -58,7 +58,6 @@ class TestSubsonicServer : AutoCloseable {
                 .heldCertificate(held)
                 .build()
                 .sslSocketFactory(),
-            false,
         )
         server.start()
 
@@ -79,12 +78,12 @@ class TestSubsonicServer : AutoCloseable {
     /**
      * Queues [response] for the next request, behind the extension answer this server gives itself.
      */
-    fun enqueue(response: MockResponse) = queue.enqueueResponse(response)
+    fun enqueue(response: MockResponse) = queue.enqueue(response)
 
     /** Answers the extension request itself and serves every other request from the queue. */
     private inner class AdvertisingDispatcher : Dispatcher() {
         override fun dispatch(request: RecordedRequest): MockResponse =
-            if (request.path.orEmpty().startsWith("/rest/getOpenSubsonicExtensions.view")) {
+            if (request.target.startsWith("/rest/getOpenSubsonicExtensions.view")) {
                 extensionsResponse()
             } else {
                 queue.dispatch(request)
@@ -93,7 +92,7 @@ class TestSubsonicServer : AutoCloseable {
         // The server reads a queued response's socket policy, such as a dropped connection, before dispatching.
         override fun peek(): MockResponse = queue.peek()
 
-        override fun shutdown() = queue.shutdown()
+        override fun close() = queue.close()
     }
 
     private fun extensionsResponse(): MockResponse {
@@ -101,16 +100,20 @@ class TestSubsonicServer : AutoCloseable {
             advertised.joinToString(",") { name ->
                 """{"name":"$name","versions":[${versions[name].orEmpty().ifEmpty { listOf(1) }.joinToString(",")}]}"""
             }
-        return MockResponse()
+        return MockResponse
+            .Builder()
             .addHeader("Content-Type", "application/json")
-            .setBody("""{"subsonic-response":{"status":"ok","openSubsonicExtensions":[$entries]}}""")
+            .body("""{"subsonic-response":{"status":"ok","openSubsonicExtensions":[$entries]}}""")
+            .build()
     }
 
     fun enqueueJson(body: String) {
         enqueue(
-            MockResponse()
+            MockResponse
+                .Builder()
                 .addHeader("Content-Type", "application/json")
-                .setBody(body),
+                .body(body)
+                .build(),
         )
     }
 
@@ -124,11 +127,11 @@ class TestSubsonicServer : AutoCloseable {
     }
 
     fun enqueueError(code: Int) {
-        enqueue(MockResponse().setResponseCode(code))
+        enqueue(MockResponse.Builder().code(code).build())
     }
 
     override fun close() {
-        server.shutdown()
+        server.close()
     }
 }
 

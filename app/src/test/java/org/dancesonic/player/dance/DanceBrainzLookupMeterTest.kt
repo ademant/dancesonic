@@ -1,8 +1,8 @@
 package org.dancesonic.player.dance
 
 import kotlinx.coroutines.runBlocking
+import mockwebserver3.MockResponse
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.mockwebserver.MockResponse
 import org.dancesonic.player.testsupport.TestSubsonicServer
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -32,7 +32,13 @@ class DanceBrainzLookupMeterTest {
 
     private fun lookupOf(tagsJson: String): Map<String, RecordingDance> {
         val body = """{"recordings":[{"mbid":"$mbid","tags":[$tagsJson]}]}"""
-        server.enqueue(MockResponse().setResponseCode(200).setBody(body))
+        server.enqueue(
+            MockResponse
+                .Builder()
+                .code(200)
+                .body(body)
+                .build(),
+        )
         val client =
             DanceBrainzClient(
                 server.server

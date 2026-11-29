@@ -1,9 +1,9 @@
 package org.dancesonic.player.subsonic
 
 import kotlinx.coroutines.runBlocking
+import mockwebserver3.MockResponse
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
-import okhttp3.mockwebserver.MockResponse
 import org.dancesonic.player.testsupport.TestSubsonicServer
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -42,7 +42,7 @@ class LanTlsTest {
             val pin = checkNotNull(LanTls.connectPin(url))
             LanPins.trustForSetup(url, pin)
 
-            server.enqueue(MockResponse().setBody("{}"))
+            server.enqueue(MockResponse.Builder().body("{}").build())
             val settings = server.settings.withTlsPin(pin)
             SubsonicHttp
                 .okHttpClient { settings }

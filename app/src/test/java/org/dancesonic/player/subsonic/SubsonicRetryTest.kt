@@ -1,8 +1,8 @@
 package org.dancesonic.player.subsonic
 
 import kotlinx.coroutines.runBlocking
-import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.SocketPolicy
+import mockwebserver3.MockResponse
+import mockwebserver3.SocketEffect
 import org.dancesonic.player.testsupport.TestSubsonicServer
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -29,8 +29,8 @@ class SubsonicRetryTest {
     @Test
     fun `a transient server error is retried until the server answers`() =
         runBlocking {
-            fake.enqueue(MockResponse().setResponseCode(503))
-            fake.enqueue(MockResponse().setResponseCode(500))
+            fake.enqueue(MockResponse.Builder().code(503).build())
+            fake.enqueue(MockResponse.Builder().code(500).build())
             fake.enqueueJson(NO_ARTISTS)
 
             assertEquals(emptyList<ArtistDto>(), client.artists())
@@ -40,7 +40,7 @@ class SubsonicRetryTest {
     @Test
     fun `too many requests is treated as transient`() =
         runBlocking {
-            fake.enqueue(MockResponse().setResponseCode(429))
+            fake.enqueue(MockResponse.Builder().code(429).build())
             fake.enqueueJson(NO_ARTISTS)
 
             assertEquals(emptyList<ArtistDto>(), client.artists())
@@ -50,7 +50,7 @@ class SubsonicRetryTest {
     @Test
     fun `a dropped connection is retried`() =
         runBlocking {
-            fake.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
+            fake.enqueue(MockResponse.Builder().onRequestStart(SocketEffect.CloseSocket()).build())
             fake.enqueueJson(NO_ARTISTS)
 
             assertEquals(emptyList<ArtistDto>(), client.artists())
@@ -59,7 +59,7 @@ class SubsonicRetryTest {
 
     @Test
     fun `retrying gives up after the last attempt`() {
-        repeat(SubsonicClient.MAX_ATTEMPTS) { fake.enqueue(MockResponse().setResponseCode(503)) }
+        repeat(SubsonicClient.MAX_ATTEMPTS) { fake.enqueue(MockResponse.Builder().code(503).build()) }
 
         assertThrows(SubsonicException::class.java) { runBlocking { client.artists() } }
         assertEquals(SubsonicClient.MAX_ATTEMPTS, fake.server.requestCount)

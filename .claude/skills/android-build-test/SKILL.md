@@ -49,7 +49,7 @@ PY
 
 - Kotlin compile errors cascade (for example, a missing `rememberSaveable` import causes "unresolved 'it'" errors). Fix the first error and rebuild.
 - `runBlocking { ... }` as the last expression of a test returns a value, which JUnit rejects. Use `runBlocking<Unit> { ... }`.
-- MockWebServer 4.x uses `requestUrl` and `MockResponse().setBody(...)`. The `Builder` API is OkHttp 5.
+- Tests use OkHttp 5's `mockwebserver3` (not the legacy `okhttp3.mockwebserver` bridge, which never delivered `TestSubsonicServer`'s dispatched responses). Responses are immutable: `MockResponse.Builder().code(404).body("...").build()`, or `MockResponse()` for an empty 200. To change the status of a helper's finished response, use `testsupport.withCode(...)`. `RecordedRequest` has `url` (not nullable), `target` (the old `path`), `headers["X"]`, and `body: ByteString?`, so read it with `body?.utf8().orEmpty()`. Close the server with `close()`.
 - AGP 9 needs `android.builtInKotlin=false` and `android.newDsl=false` in `gradle.properties`. Do not remove them.
 - Room queries must not run on the main thread. Tests use `allowMainThreadQueries()` on the in-memory test database only.
 - Detekt fails the build, not only the report. Its rules, as set here:

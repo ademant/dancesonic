@@ -67,7 +67,7 @@ class FeedItemsSyncTest {
         return List(count) {
             server.server
                 .takeRequest(1, TimeUnit.SECONDS)
-                ?.path
+                ?.target
                 .orEmpty()
         }.filterNot { it.startsWith("/rest/getOpenSubsonicExtensions.view") }
     }

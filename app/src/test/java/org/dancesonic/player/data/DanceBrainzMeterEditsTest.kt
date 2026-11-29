@@ -4,8 +4,8 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import mockwebserver3.MockResponse
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.mockwebserver.MockResponse
 import org.dancesonic.player.dance.DanceBrainzRatingsClient
 import org.dancesonic.player.dance.DanceBrainzTagsClient
 import org.dancesonic.player.data.db.DanceLookupEntity
@@ -68,7 +68,12 @@ class DanceBrainzMeterEditsTest {
             clock = { now },
         )
 
-    private fun json(body: String): MockResponse = MockResponse().setResponseCode(200).setBody(body)
+    private fun json(body: String): MockResponse =
+        MockResponse
+            .Builder()
+            .code(200)
+            .body(body)
+            .build()
 
     private fun queuedMeters(): Int =
         runBlocking { db.editQueueDao().withStatus(EditStatus.QUEUED).count { it.kind == "meter" } }
@@ -86,13 +91,13 @@ class DanceBrainzMeterEditsTest {
             "/api/v1/tag-types/meter/tags",
             server.server
                 .takeRequest()
-                .requestUrl
-                ?.encodedPath,
+                .url
+                .encodedPath,
         )
         val put = server.server.takeRequest()
         assertEquals("PUT", put.method)
-        assertEquals("type=meter", put.requestUrl?.encodedQuery)
-        assertEquals("""{"tags":[{"tag_id":11}]}""", put.body.readUtf8())
+        assertEquals("type=meter", put.url.encodedQuery)
+        assertEquals("""{"tags":[{"tag_id":11}]}""", put.body?.utf8().orEmpty())
         assertEquals(0, queuedMeters())
     }
 
@@ -143,7 +148,13 @@ class DanceBrainzMeterEditsTest {
     fun `a meter held by a moderated server stays pending review and is not shown as set`() {
         runBlocking { db.danceLookupDao().upsert(DanceLookupEntity(mbid, checkedAt = now, meter = "3/4")) }
         server.enqueue(json(meterList))
-        server.enqueue(MockResponse().setResponseCode(202).setBody("""{"change":{"status":"pending"}}"""))
+        server.enqueue(
+            MockResponse
+                .Builder()
+                .code(202)
+                .body("""{"change":{"status":"pending"}}""")
+                .build(),
+        )
         val repo = edits()
 
         runBlocking { repo.meters.set(mbid, name = "8/4", parentName = null) }

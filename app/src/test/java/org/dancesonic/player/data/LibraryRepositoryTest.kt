@@ -6,9 +6,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import okhttp3.mockwebserver.Dispatcher
-import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.RecordedRequest
+import mockwebserver3.Dispatcher
+import mockwebserver3.MockResponse
+import mockwebserver3.RecordedRequest
 import org.dancesonic.player.dance.DanceMetadataSource
 import org.dancesonic.player.dance.NoDanceMetadataSource
 import org.dancesonic.player.dance.RecordingDance
@@ -235,7 +235,7 @@ class LibraryRepositoryTest {
             server.server.dispatcher =
                 object : Dispatcher() {
                     override fun dispatch(request: RecordedRequest): MockResponse {
-                        val url = request.requestUrl!!
+                        val url = request.url
                         val body =
                             when (url.encodedPath) {
                                 "/rest/getArtists.view" -> artistIndex(artists)
@@ -254,9 +254,13 @@ class LibraryRepositoryTest {
                                 "/rest/getOpenSubsonicExtensions.view" ->
                                     """{"subsonic-response":{"status":"ok","openSubsonicExtensions":[""" +
                                         """{"name":"apiKeyAuthentication","versions":[1]}]}}"""
-                                else -> return MockResponse().setResponseCode(404)
+                                else -> return MockResponse.Builder().code(404).build()
                             }
-                        return MockResponse().addHeader("Content-Type", "application/json").setBody(body)
+                        return MockResponse
+                            .Builder()
+                            .addHeader("Content-Type", "application/json")
+                            .body(body)
+                            .build()
                     }
                 }
             val repo = LibraryRepository(db, NoDanceMetadataSource, clock = { 1_000L })

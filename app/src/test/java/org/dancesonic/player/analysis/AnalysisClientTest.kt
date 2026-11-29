@@ -1,7 +1,7 @@
 package org.dancesonic.player.analysis
 
 import kotlinx.coroutines.runBlocking
-import okhttp3.mockwebserver.MockResponse
+import mockwebserver3.MockResponse
 import org.dancesonic.player.subsonic.SubsonicException
 import org.dancesonic.player.testsupport.TestSubsonicServer
 import org.junit.After
@@ -34,7 +34,7 @@ class AnalysisClientTest {
     @Test
     fun `a stored waveform is returned with its peaks`() =
         runBlocking {
-            server.enqueue(MockResponse().setBody(waveformBody("[0,10,255]")))
+            server.enqueue(MockResponse.Builder().body(waveformBody("[0,10,255]")).build())
 
             val answer = client.fetch("song-1")
 
@@ -45,25 +45,27 @@ class AnalysisClientTest {
     @Test
     fun `the key is sent in the header and never in the URL`() =
         runBlocking {
-            server.enqueue(MockResponse().setBody(waveformBody("[1]")))
+            server.enqueue(MockResponse.Builder().body(waveformBody("[1]")).build())
 
             client.fetch("song-1")
 
             val request = server.server.takeRequest()
-            assertEquals("/api/analysis?id=song-1", request.path)
-            assertEquals("test-api-key", request.getHeader("X-Api-Key"))
-            assertNull(request.requestUrl?.queryParameter("apiKey"))
-            assertNull(request.getHeader("Prefer"))
+            assertEquals("/api/analysis?id=song-1", request.target)
+            assertEquals("test-api-key", request.headers["X-Api-Key"])
+            assertNull(request.url.queryParameter("apiKey"))
+            assertNull(request.headers["Prefer"])
         }
 
     @Test
     fun `a pending answer keeps the waveform it already has`() =
         runBlocking {
             server.enqueue(
-                MockResponse()
-                    .setResponseCode(202)
+                MockResponse
+                    .Builder()
+                    .code(202)
                     .setHeader("Retry-After", "45")
-                    .setBody(waveformBody("[5,6]")),
+                    .body(waveformBody("[5,6]"))
+                    .build(),
             )
 
             val answer = client.fetch("song-1")
@@ -74,7 +76,14 @@ class AnalysisClientTest {
     @Test
     fun `a pending answer without a waveform asks to wait for the server's time`() =
         runBlocking {
-            server.enqueue(MockResponse().setResponseCode(202).setHeader("Retry-After", "45").setBody("{}"))
+            server.enqueue(
+                MockResponse
+                    .Builder()
+                    .code(202)
+                    .setHeader("Retry-After", "45")
+                    .body("{}")
+                    .build(),
+            )
 
             val answer = client.fetch("song-1")
 
@@ -85,7 +94,13 @@ class AnalysisClientTest {
     @Test
     fun `a pending answer without a Retry-After header waits the default time`() =
         runBlocking {
-            server.enqueue(MockResponse().setResponseCode(202).setBody("{}"))
+            server.enqueue(
+                MockResponse
+                    .Builder()
+                    .code(202)
+                    .body("{}")
+                    .build(),
+            )
 
             assertEquals(30, client.fetch("song-1").retryAfterSeconds)
         }
@@ -93,7 +108,13 @@ class AnalysisClientTest {
     @Test
     fun `an unknown song gives nothing and no wait`() =
         runBlocking {
-            server.enqueue(MockResponse().setResponseCode(404).setBody("{}"))
+            server.enqueue(
+                MockResponse
+                    .Builder()
+                    .code(404)
+                    .body("{}")
+                    .build(),
+            )
 
             val answer = client.fetch("missing")
 
@@ -104,7 +125,7 @@ class AnalysisClientTest {
     @Test
     fun `a song with no waveform yet and no pending work gives nothing`() =
         runBlocking {
-            server.enqueue(MockResponse().setBody("""{"id":"song-1","waveform":null}"""))
+            server.enqueue(MockResponse.Builder().body("""{"id":"song-1","waveform":null}""").build())
 
             val answer = client.fetch("song-1")
 
@@ -115,7 +136,7 @@ class AnalysisClientTest {
     @Test
     fun `peaks outside the byte range are clamped`() =
         runBlocking {
-            server.enqueue(MockResponse().setBody(waveformBody("[-3,300]")))
+            server.enqueue(MockResponse.Builder().body(waveformBody("[-3,300]")).build())
 
             assertEquals(listOf(0, 255), client.fetch("song-1").peaks)
         }
@@ -124,10 +145,12 @@ class AnalysisClientTest {
     fun `onsets are read sorted by time, with strengths clamped and negative times dropped`() =
         runBlocking {
             server.enqueue(
-                MockResponse().setBody(
-                    """{"id":"song-1","waveform":{"bins":1,"peaks":[1]},""" +
-                        """"onsets":{"timesMs":[900,-5,40],"strengths":[300,7,-1]}}""",
-                ),
+                MockResponse
+                    .Builder()
+                    .body(
+                        """{"id":"song-1","waveform":{"bins":1,"peaks":[1]},""" +
+                            """"onsets":{"timesMs":[900,-5,40],"strengths":[300,7,-1]}}""",
+                    ).build(),
             )
 
             val onsets = client.fetch("song-1").onsets
@@ -139,7 +162,7 @@ class AnalysisClientTest {
     @Test
     fun `an older server without onsets gives none and still the waveform`() =
         runBlocking {
-            server.enqueue(MockResponse().setBody(waveformBody("[1,2]")))
+            server.enqueue(MockResponse.Builder().body(waveformBody("[1,2]")).build())
 
             val answer = client.fetch("song-1")
 
@@ -151,7 +174,7 @@ class AnalysisClientTest {
     fun `onsets whose lists differ in length are dropped`() =
         runBlocking {
             server.enqueue(
-                MockResponse().setBody("""{"id":"song-1","onsets":{"timesMs":[10,20],"strengths":[5]}}"""),
+                MockResponse.Builder().body("""{"id":"song-1","onsets":{"timesMs":[10,20],"strengths":[5]}}""").build(),
             )
 
             assertNull(client.fetch("song-1").onsets)
@@ -159,7 +182,13 @@ class AnalysisClientTest {
 
     @Test
     fun `a server error is reported with its status`() {
-        server.enqueue(MockResponse().setResponseCode(401).setBody("{}"))
+        server.enqueue(
+            MockResponse
+                .Builder()
+                .code(401)
+                .body("{}")
+                .build(),
+        )
 
         val error =
             assertThrows(SubsonicException::class.java) {

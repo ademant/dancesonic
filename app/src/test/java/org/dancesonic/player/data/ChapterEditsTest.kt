@@ -3,8 +3,8 @@ package org.dancesonic.player.data
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
+import mockwebserver3.MockResponse
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.mockwebserver.MockResponse
 import org.dancesonic.player.dance.ChapterChange
 import org.dancesonic.player.dance.DanceBrainzChaptersClient
 import org.dancesonic.player.dance.DanceBrainzException
@@ -63,7 +63,13 @@ class ChapterEditsTest {
     @Test
     fun `a write goes against the version read just before it, and the list is stored after it`() {
         server.enqueue(json(VERSION_1, "Ton simpl"))
-        server.enqueue(MockResponse().setResponseCode(200).setBody(EMPTY_CHANGE))
+        server.enqueue(
+            MockResponse
+                .Builder()
+                .code(200)
+                .body(EMPTY_CHANGE)
+                .build(),
+        )
         server.enqueue(json(VERSION_2, "Ton simpl renamed"))
 
         val pending = runBlocking { edits().update(mbid, 0, ChapterChange(title = "Ton simpl renamed")) }
@@ -71,7 +77,7 @@ class ChapterEditsTest {
         assertEquals("GET", server.server.takeRequest().method)
         val write = server.server.takeRequest()
         assertEquals("PATCH", write.method)
-        assertEquals("\"$VERSION_1\"", write.getHeader("If-Match"))
+        assertEquals("\"$VERSION_1\"", write.headers["If-Match"])
         assertEquals("GET", server.server.takeRequest().method)
         assertFalse(pending)
         assertEquals("Ton simpl renamed", runBlocking { db.chapterDao().getFor(mbid) }.single().title)
@@ -80,7 +86,13 @@ class ChapterEditsTest {
     @Test
     fun `a refused version reloads the stored list before the error is shown`() {
         server.enqueue(json(VERSION_1, "Ton simpl"))
-        server.enqueue(MockResponse().setResponseCode(412).setBody("""{"error":"version_mismatch"}"""))
+        server.enqueue(
+            MockResponse
+                .Builder()
+                .code(412)
+                .body("""{"error":"version_mismatch"}""")
+                .build(),
+        )
         server.enqueue(json(VERSION_2, "someone else's name"))
 
         val error =
@@ -107,10 +119,13 @@ class ChapterEditsTest {
         version: String,
         title: String,
     ): MockResponse =
-        MockResponse().setResponseCode(200).setBody(
-            """{"mbid":"$mbid","length_ms":300000,"version":"$version",
+        MockResponse
+            .Builder()
+            .code(200)
+            .body(
+                """{"mbid":"$mbid","length_ms":300000,"version":"$version",
                "chapters":[{"start_ms":0,"end_ms":300000,"title":"$title","dance":null}]}""",
-        )
+            ).build()
 
     private companion object {
         const val VERSION_1 = "v1"
