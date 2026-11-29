@@ -1,10 +1,15 @@
 package org.dancesonic.player.ui
 
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -17,8 +22,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -39,25 +48,67 @@ internal fun formatLength(seconds: Int): String {
 }
 
 /**
- * The fixed facts of a track, at the top of its detail view: the cover, title, release and artist. Every line after
- * the title has the same font size, as the editable rows below it.
+ * The fixed facts of a track, at the top of its detail view: the cover, title, release, artist and the tap area for
+ * the listener's own tempo. The tap area sits to the right of the cover when there is room; on a narrow screen it
+ * follows the cover so it never squeezes the text.
  */
 @Composable
 internal fun TrackHeader(
     detail: TrackDetail,
     libraryVm: LibraryViewModel,
     coverSize: Dp,
+    onSetBpm: (Int) -> Unit,
+    onClearBpm: () -> Unit,
 ) {
     val track = detail.track
-    Column(Modifier.fillMaxWidth()) {
-        CoverImage(
-            url = libraryVm.coverUrl(track.albumId, COVER_PX_LARGE),
-            contentDescription = detail.albumName,
-            size = coverSize,
-        )
-        Text(track.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
-        detail.albumName?.let { Text("Release: $it", style = MaterialTheme.typography.bodyLarge) }
-        Text("Artist: ${track.artistName}", style = MaterialTheme.typography.bodyLarge)
+    val bpmMessage by libraryVm.bpmMessage.collectAsStateWithLifecycle()
+    // A result belongs to the track that was tapped, not to the next one opened in the same dialog.
+    LaunchedEffect(track.id) { libraryVm.clearBpmMessage() }
+    val tapArea =
+        @Composable {
+            TapBpmArea(
+                trackId = track.id,
+                savedBpm = detail.userBpm,
+                onSet = onSetBpm,
+                onClear = onClearBpm,
+                message = bpmMessage,
+            )
+        }
+    val names =
+        @Composable {
+            Text(track.title, style = MaterialTheme.typography.titleMedium)
+            detail.albumName?.let { Text("Release: $it", style = MaterialTheme.typography.bodyLarge) }
+            Text("Artist: ${track.artistName}", style = MaterialTheme.typography.bodyLarge)
+        }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth >= coverSize + TAP_AREA_MIN_WIDTH + HEADER_GAP) {
+            Row {
+                CoverImage(
+                    url = libraryVm.coverUrl(track.albumId, COVER_PX_LARGE),
+                    contentDescription = detail.albumName,
+                    size = coverSize,
+                )
+                Spacer(Modifier.width(HEADER_GAP))
+                Column(Modifier.weight(1f)) {
+                    names()
+                    Spacer(Modifier.height(8.dp))
+                    tapArea()
+                }
+            }
+        } else {
+            Column {
+                CoverImage(
+                    url = libraryVm.coverUrl(track.albumId, COVER_PX_LARGE),
+                    contentDescription = detail.albumName,
+                    size = coverSize,
+                )
+                Column(Modifier.padding(top = 8.dp)) {
+                    names()
+                    Spacer(Modifier.height(8.dp))
+                    tapArea()
+                }
+            }
+        }
     }
 }
 
@@ -65,12 +116,16 @@ internal fun TrackHeader(
 @Composable
 internal fun TrackFacts(detail: TrackDetail) {
     val track = detail.track
+    val tempo =
+        detail.bpm?.let { bpm ->
+            if (detail.userBpm != null) "Tempo $bpm BPM (mine)" else "Tempo $bpm BPM"
+        } ?: "Tempo unknown"
     Column(Modifier.fillMaxWidth()) {
         Text(
             track.durationSec?.let { "Length ${formatLength(it)}" } ?: "Length unknown",
             style = MaterialTheme.typography.bodyLarge,
         )
-        Text(detail.bpm?.let { "Tempo $it BPM" } ?: "Tempo unknown", style = MaterialTheme.typography.bodyLarge)
+        Text(tempo, style = MaterialTheme.typography.bodyLarge)
     }
 }
 
@@ -93,10 +148,12 @@ internal fun TrackEntries(
 internal fun TrackPreviewDialog(
     trackId: String,
     libraryVm: LibraryViewModel,
+    playbackVm: PlaybackSettingsViewModel,
     onPlay: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val detail by produceState<TrackDetail?>(initialValue = null, trackId) {
+    var refresh by remember { mutableIntStateOf(0) }
+    val detail by produceState<TrackDetail?>(initialValue = null, trackId, refresh) {
         value = libraryVm.trackDetail(trackId)
     }
     AlertDialog(
@@ -107,7 +164,20 @@ internal fun TrackPreviewDialog(
                 if (current == null) {
                     Text("Loading…")
                 } else {
-                    TrackHeader(current, libraryVm, coverSize = PREVIEW_COVER)
+                    TrackHeader(
+                        detail = current,
+                        libraryVm = libraryVm,
+                        coverSize = PREVIEW_COVER,
+                        onSetBpm = { bpm ->
+                            playbackVm.applyTappedBpm(bpm)
+                            libraryVm.setPersonalBpm(current.track.id, bpm)
+                            refresh++
+                        },
+                        onClearBpm = {
+                            libraryVm.clearPersonalBpm(current.track.id)
+                            refresh++
+                        },
+                    )
                     TrackFacts(current)
                     TrackEntries(current, libraryVm)
                 }
@@ -152,7 +222,16 @@ internal fun NowPlayingSheet(
                     if (current == null) {
                         Text("Nothing playing")
                     } else {
-                        TrackHeader(current, libraryVm, coverSize = SHEET_COVER)
+                        TrackHeader(
+                            detail = current,
+                            libraryVm = libraryVm,
+                            coverSize = SHEET_COVER,
+                            onSetBpm = { bpm ->
+                                playbackVm.applyTappedBpm(bpm)
+                                libraryVm.setPersonalBpm(current.track.id, bpm)
+                            },
+                            onClearBpm = { libraryVm.clearPersonalBpm(current.track.id) },
+                        )
                         TrackFacts(current)
                         TrackEntries(current, libraryVm)
                         SeekBar(player, libraryVm.nowPlayingWaveform)
@@ -172,4 +251,6 @@ internal fun NowPlayingSheet(
 private const val SECONDS_PER_MINUTE = 60
 private val PREVIEW_COVER = 120.dp
 private val SHEET_COVER = 220.dp
+private val TAP_AREA_MIN_WIDTH = 140.dp
+private val HEADER_GAP = 8.dp
 private const val SECONDS_PER_HOUR = 3600

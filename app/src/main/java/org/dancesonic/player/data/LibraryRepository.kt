@@ -118,7 +118,7 @@ class LibraryRepository(
         val track = row.track
         val albumName = db.albumDao().get(track.albumId)?.name
         val danceTypes = track.mbid?.let { db.danceMetadataDao().danceTypesFor(it) }.orEmpty()
-        return TrackDetail(track, albumName, row.tempoBpm, danceTypes)
+        return TrackDetail(track, albumName, row.tempoBpm, danceTypes, track.userBpm)
     }
 
     suspend fun tracks(ids: List<String>): List<TrackEntity> = db.trackDao().getAll(ids)
@@ -275,22 +275,23 @@ class LibraryRepository(
                 refreshAlbum(client, albumId, storedAlbum.artistId, now)
             }
 
+            val current = db.trackDao().get(songId) ?: stored
             val fresh =
                 TrackEntity(
                     id = songId,
                     albumId = albumId,
-                    artistName = song.artist ?: stored.artistName,
+                    artistName = song.artist ?: current.artistName,
                     title = song.title.orEmpty().ifBlank { "Untitled" },
                     trackNumber = song.track,
                     durationSec = song.duration,
                     mbid = song.musicBrainzId?.takeIf { it.isNotBlank() },
                     syncedAt = now,
                     bpm = song.bpm?.takeIf { it in TEMPO_RANGE },
+                    userBpm = song.userBpm?.takeIf { it in TEMPO_RANGE } ?: current.userBpm,
                     trackGain = song.replayGain?.trackGain,
                     trackPeak = song.replayGain?.trackPeak,
                     sizeBytes = song.size?.takeIf { it > 0 },
                 )
-            val current = db.trackDao().get(songId) ?: stored
             if (current.copy(syncedAt = now) != fresh) {
                 db.trackDao().upsertAll(listOf(fresh))
             }
@@ -600,8 +601,9 @@ class LibraryRepository(
             }
             // Only songs that differ are written; songs the server no longer lists for this album are removed.
             val stored = trackDao.forAlbum(albumRow.id).associateBy { it.id }
-            val changed = songRows.filter { stored[it.id]?.copy(syncedAt = it.syncedAt) != it }
-            val removed = stored.keys - songRows.mapTo(mutableSetOf()) { it.id }
+            val rows = songRows.map { it.withStoredUserBpm(stored[it.id]) }
+            val changed = rows.filter { stored[it.id]?.copy(syncedAt = it.syncedAt) != it }
+            val removed = stored.keys - rows.mapTo(mutableSetOf()) { it.id }
             removed.toList().chunked(WRITE_BATCH_SIZE).forEach { trackDao.deleteByIds(it) }
             changed.chunked(WRITE_BATCH_SIZE).forEach { trackDao.upsertAll(it) }
             written += changed.size + removed.size
@@ -626,9 +628,10 @@ class LibraryRepository(
 
         val changedArtists = fetched.artists.filter { storedArtists[it.id]?.copy(syncedAt = it.syncedAt) != it }
         val changedAlbums = fetched.albums.filter { storedAlbums[it.id]?.copy(syncedAt = it.syncedAt) != it }
-        val changedTracks = fetched.tracks.filter { storedTracks[it.id]?.copy(syncedAt = it.syncedAt) != it }
+        val tracks = fetched.tracks.map { it.withStoredUserBpm(storedTracks[it.id]) }
+        val changedTracks = tracks.filter { storedTracks[it.id]?.copy(syncedAt = it.syncedAt) != it }
 
-        val staleTrackIds = storedTracks.keys - fetched.tracks.mapTo(mutableSetOf()) { it.id }
+        val staleTrackIds = storedTracks.keys - tracks.mapTo(mutableSetOf()) { it.id }
         val staleAlbumIds = storedAlbums.keys - fetched.albums.mapTo(mutableSetOf()) { it.id }
         val staleArtistIds = storedArtists.keys - fetched.artists.mapTo(mutableSetOf()) { it.id }
 

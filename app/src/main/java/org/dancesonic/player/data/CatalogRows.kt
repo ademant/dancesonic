@@ -105,6 +105,7 @@ internal fun SongDto.toTrack(
         mbid = musicBrainzId?.takeIf { it.isNotBlank() },
         syncedAt = runStart,
         bpm = bpm?.takeIf { it in TEMPO_RANGE },
+        userBpm = userBpm?.takeIf { it in TEMPO_RANGE },
         trackGain = replayGain?.trackGain,
         trackPeak = replayGain?.trackPeak,
         sizeBytes = size?.takeIf { it > 0 },
@@ -157,13 +158,19 @@ internal suspend fun DanceSonicDatabase.writeItemRows(
             .chunked(ROW_BATCH_SIZE)
             .flatMap { trackDao.getAll(it) }
             .associateBy { it.id }
-    val changedTracks = tracks.filter { storedTracks[it.id]?.copy(syncedAt = it.syncedAt) != it }
+    // A track freshly built from the server has no local tap value. Keep the stored one so a sync cannot delete it.
+    val mergedTracks = tracks.map { it.withStoredUserBpm(storedTracks[it.id]) }
+    val changedTracks = mergedTracks.filter { storedTracks[it.id]?.copy(syncedAt = it.syncedAt) != it }
     changedArtists.chunked(ROW_BATCH_SIZE).forEach { artistDao.upsertAll(it) }
     changedAlbums.chunked(ROW_BATCH_SIZE).forEach { albumDao.upsertAll(it) }
     changedTracks.chunked(ROW_BATCH_SIZE).forEach { trackDao.upsertAll(it) }
     return deletedSongIds.size + deletedAlbumIds.size + deletedArtistIds.size +
         changedArtists.size + changedAlbums.size + changedTracks.size
 }
+
+/** Carries a saved personal tempo onto a row built from the server, which need not report one. */
+internal fun TrackEntity.withStoredUserBpm(stored: TrackEntity?): TrackEntity =
+    if (userBpm == null && stored?.userBpm != null) copy(userBpm = stored.userBpm) else this
 
 internal fun artistName(raw: String?): String = raw.orEmpty().ifBlank { "Unknown artist" }
 

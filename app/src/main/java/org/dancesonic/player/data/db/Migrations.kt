@@ -241,3 +241,14 @@ val MIGRATION_15_16 =
 
 private const val FROM_15 = 15
 private const val TO_16 = 16
+
+/** Adds the listener's own tempo to each track. Existing tracks have none until one is tapped. */
+val MIGRATION_16_17 =
+    object : Migration(FROM_16, TO_17) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `track` ADD COLUMN `userBpm` INTEGER")
+        }
+    }
+
+private const val FROM_16 = 16
+private const val TO_17 = 17

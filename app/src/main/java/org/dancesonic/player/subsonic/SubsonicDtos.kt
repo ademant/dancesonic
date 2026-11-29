@@ -146,6 +146,8 @@ data class SongDto(
     val musicBrainzId: String? = null,
     /** Beats per minute from folksonic: from the file's tags or calculated. Absent when the file has none. */
     val bpm: Int? = null,
+    /** The caller's own tapped tempo on folksonic. Absent when none is stored for this account. */
+    val userBpm: Int? = null,
     /** OpenSubsonic ReplayGain values from folksonic. Absent when the file has none. */
     val replayGain: ReplayGainDto? = null,
     /** File size in bytes. Absent when the server does not report it; the stream is then not bounded. */

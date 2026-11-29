@@ -22,7 +22,7 @@ import androidx.room.RoomDatabase
         OnsetsEntity::class,
         ScrobbleQueueEntity::class,
     ],
-    version = 16,
+    version = 17,
     exportSchema = true,
 )
 abstract class DanceSonicDatabase : RoomDatabase() {
@@ -72,6 +72,7 @@ abstract class DanceSonicDatabase : RoomDatabase() {
                     MIGRATION_13_14,
                     MIGRATION_14_15,
                     MIGRATION_15_16,
+                    MIGRATION_16_17,
                 ).setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
                 // Room turns foreign keys on itself, because the schema declares some (#127).
                 // No fallbackToDestructiveMigration: playlists and cached metadata must survive upgrades.
