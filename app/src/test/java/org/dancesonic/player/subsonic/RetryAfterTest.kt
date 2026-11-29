@@ -1,7 +1,7 @@
 package org.dancesonic.player.subsonic
 
 import kotlinx.coroutines.runBlocking
-import okhttp3.mockwebserver.MockResponse
+import mockwebserver3.MockResponse
 import org.dancesonic.player.testsupport.TestSubsonicServer
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -38,7 +38,13 @@ class RetryAfterTest {
     @Test
     fun `a 429 with Retry-After seconds waits that long`() =
         runBlocking {
-            fake.enqueue(MockResponse().setResponseCode(429).setHeader("Retry-After", "7"))
+            fake.enqueue(
+                MockResponse
+                    .Builder()
+                    .code(429)
+                    .setHeader("Retry-After", "7")
+                    .build(),
+            )
             fake.enqueueJson(SubsonicRetryTest.NO_ARTISTS)
 
             client.artists()
@@ -50,7 +56,11 @@ class RetryAfterTest {
     fun `a Retry-After date waits until then`() =
         runBlocking {
             fake.enqueue(
-                MockResponse().setResponseCode(429).setHeader("Retry-After", "Mon, 24 Nov 2025 16:00:05 GMT"),
+                MockResponse
+                    .Builder()
+                    .code(429)
+                    .setHeader("Retry-After", "Mon, 24 Nov 2025 16:00:05 GMT")
+                    .build(),
             )
             fake.enqueueJson(SubsonicRetryTest.NO_ARTISTS)
 
@@ -62,8 +72,14 @@ class RetryAfterTest {
     @Test
     fun `a missing or invalid Retry-After falls back to the bounded backoff`() =
         runBlocking {
-            fake.enqueue(MockResponse().setResponseCode(429))
-            fake.enqueue(MockResponse().setResponseCode(503).setHeader("Retry-After", "soon"))
+            fake.enqueue(MockResponse.Builder().code(429).build())
+            fake.enqueue(
+                MockResponse
+                    .Builder()
+                    .code(503)
+                    .setHeader("Retry-After", "soon")
+                    .build(),
+            )
             fake.enqueueJson(SubsonicRetryTest.NO_ARTISTS)
 
             client.artists()
@@ -74,7 +90,13 @@ class RetryAfterTest {
     @Test
     fun `the attempt limit holds with Retry-After`() {
         repeat(SubsonicClient.MAX_ATTEMPTS) {
-            fake.enqueue(MockResponse().setResponseCode(429).setHeader("Retry-After", "1"))
+            fake.enqueue(
+                MockResponse
+                    .Builder()
+                    .code(429)
+                    .setHeader("Retry-After", "1")
+                    .build(),
+            )
         }
 
         assertThrows(SubsonicException::class.java) { runBlocking { client.artists() } }

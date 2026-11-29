@@ -1,13 +1,14 @@
 package org.dancesonic.player.account
 
 import kotlinx.coroutines.runBlocking
+import mockwebserver3.MockResponse
 import okhttp3.HttpUrl
-import okhttp3.mockwebserver.MockResponse
 import org.dancesonic.player.subsonic.DeviceProofInterceptor
 import org.dancesonic.player.subsonic.ServerAuth
 import org.dancesonic.player.subsonic.ServerSettings
 import org.dancesonic.player.testsupport.SoftwareDeviceSigner
 import org.dancesonic.player.testsupport.TestSubsonicServer
+import org.dancesonic.player.testsupport.withCode
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -45,16 +46,25 @@ class AccountClientTest {
             assertEquals("sess-abc", token)
             val request = fake.server.takeRequest()
             assertEquals("POST", request.method)
-            assertEquals("/api/login", request.requestUrl!!.encodedPath)
-            assertTrue(request.body.readUtf8().contains("\"password\":\"s3cret\""))
-            assertEquals(null, request.getHeader("Authorization"))
+            assertEquals("/api/login", request.url.encodedPath)
+            assertTrue(
+                request.body
+                    ?.utf8()
+                    .orEmpty()
+                    .contains("\"password\":\"s3cret\""),
+            )
+            assertEquals(null, request.headers["Authorization"])
         }
 
     @Test
     fun `wrong password gives a readable message`() =
         runBlocking<Unit> {
             fake.enqueue(
-                MockResponse().setResponseCode(401).setBody("""{"error":"wrong username or password"}"""),
+                MockResponse
+                    .Builder()
+                    .code(401)
+                    .body("""{"error":"wrong username or password"}""")
+                    .build(),
             )
 
             val error =
@@ -73,9 +83,9 @@ class AccountClientTest {
 
             assertEquals("key-xyz", key)
             val request = fake.server.takeRequest()
-            assertEquals("/api/keys", request.requestUrl!!.encodedPath)
-            assertEquals("Bearer sess-abc", request.getHeader("Authorization"))
-            val body = request.body.readUtf8()
+            assertEquals("/api/keys", request.url.encodedPath)
+            assertEquals("Bearer sess-abc", request.headers["Authorization"])
+            val body = request.body?.utf8().orEmpty()
             assertTrue(body.contains("\"label\":\"DanceSonic Android\""))
             assertTrue(body.contains("\"expires_days\":0"))
         }
@@ -88,14 +98,14 @@ class AccountClientTest {
             account.logout(base, "sess-abc")
 
             val request = fake.server.takeRequest()
-            assertEquals("/api/logout", request.requestUrl!!.encodedPath)
-            assertEquals("Bearer sess-abc", request.getHeader("Authorization"))
+            assertEquals("/api/logout", request.url.encodedPath)
+            assertEquals("Bearer sess-abc", request.headers["Authorization"])
         }
 
     @Test
     fun `failed logout is reported as an account error`() =
         runBlocking<Unit> {
-            fake.enqueue(MockResponse().setResponseCode(500))
+            fake.enqueue(MockResponse.Builder().code(500).build())
 
             assertThrows(AccountException::class.java) {
                 runBlocking { account.logout(base, "sess-abc") }
@@ -105,25 +115,37 @@ class AccountClientTest {
     @Test
     fun `the pairing sends the token and the public key, and waits for approval`() =
         runBlocking<Unit> {
-            fake.enqueue(MockResponse().setResponseCode(202).setBody("""{"status":"pending"}"""))
+            fake.enqueue(
+                MockResponse
+                    .Builder()
+                    .code(202)
+                    .body("""{"status":"pending"}""")
+                    .build(),
+            )
             val request = PairingRequest(server = base, token = "tsp_abcdefgh12345")
             val jwk = SoftwareDeviceSigner().publicJwk()
 
             account.startDevicePairing(request, "Pixel", jwk)
 
             val sent = fake.server.takeRequest()
-            assertEquals("/api/pair/complete", sent.requestUrl!!.encodedPath)
-            val body = sent.body.readUtf8()
+            assertEquals("/api/pair/complete", sent.url.encodedPath)
+            val body = sent.body?.utf8().orEmpty()
             assertTrue(body.contains("\"token\":\"tsp_abcdefgh12345\""))
             assertTrue(body.contains("\"jwk\""))
             assertTrue(body.contains("\"x\":\"${jwk.x}\""))
-            assertNull(sent.getHeader("DPoP"))
+            assertNull(sent.headers["DPoP"])
         }
 
     @Test
     fun `an expired pairing token gives the account page hint`() =
         runBlocking<Unit> {
-            fake.enqueue(MockResponse().setResponseCode(401).setBody("""{"error":"pairing_expired"}"""))
+            fake.enqueue(
+                MockResponse
+                    .Builder()
+                    .code(401)
+                    .body("""{"error":"pairing_expired"}""")
+                    .build(),
+            )
 
             val error =
                 assertThrows(AccountException::class.java) {
@@ -154,8 +176,8 @@ class AccountClientTest {
     @Test
     fun `the wait ends when the owner approves the device`() =
         runBlocking<Unit> {
-            fake.enqueue(json("""{"error":"pairing_pending"}""").setResponseCode(401))
-            fake.enqueue(json("""{"error":"pairing_pending"}""").setResponseCode(401))
+            fake.enqueue(json("""{"error":"pairing_pending"}""").withCode(401))
+            fake.enqueue(json("""{"error":"pairing_pending"}""").withCode(401))
             fake.enqueue(json("""{"id":7,"name":"Pixel"}"""))
 
             awaitApproval()
@@ -171,15 +193,15 @@ class AccountClientTest {
             awaitApproval()
 
             val sent = fake.server.takeRequest()
-            assertEquals("/api/device/me", sent.requestUrl!!.encodedPath)
-            assertNotNull(sent.getHeader("DPoP"))
-            assertNull(sent.requestUrl!!.queryParameter("apiKey"))
+            assertEquals("/api/device/me", sent.url.encodedPath)
+            assertNotNull(sent.headers["DPoP"])
+            assertNull(sent.url.queryParameter("apiKey"))
         }
 
     @Test
     fun `a removed device is told to pair again`() =
         runBlocking<Unit> {
-            fake.enqueue(json("""{"error":"device_unknown"}""").setResponseCode(401))
+            fake.enqueue(json("""{"error":"device_unknown"}""").withCode(401))
 
             val error =
                 assertThrows(AccountException::class.java) {
@@ -191,7 +213,7 @@ class AccountClientTest {
     @Test
     fun `a pairing never approved gives up at its deadline`() =
         runBlocking<Unit> {
-            fake.enqueue(json("""{"error":"pairing_pending"}""").setResponseCode(401))
+            fake.enqueue(json("""{"error":"pairing_pending"}""").withCode(401))
 
             val error =
                 assertThrows(AccountException::class.java) {
@@ -203,8 +225,8 @@ class AccountClientTest {
     @Test
     fun `the answer asks for the code to be confirmed, and an older server does not`() =
         runBlocking<Unit> {
-            fake.enqueue(json("""{"status":"pending","confirm":true}""").setResponseCode(202))
-            fake.enqueue(json("""{"status":"pending"}""").setResponseCode(202))
+            fake.enqueue(json("""{"status":"pending","confirm":true}""").withCode(202))
+            fake.enqueue(json("""{"status":"pending"}""").withCode(202))
             val jwk = SoftwareDeviceSigner().publicJwk()
             val request = PairingRequest(base, "tsp_abcdefgh12345")
 
@@ -218,22 +240,22 @@ class AccountClientTest {
     @Test
     fun `the confirmation carries the answer and the device's proof`() =
         runBlocking<Unit> {
-            fake.enqueue(MockResponse().setResponseCode(200))
+            fake.enqueue(MockResponse.Builder().code(200).build())
 
             deviceAccount().confirmDevicePairing(base, PairingDecision.MATCH)
 
             val sent = fake.server.takeRequest()
-            assertEquals("/api/pair/confirm", sent.requestUrl!!.encodedPath)
-            val body = sent.body.readUtf8()
+            assertEquals("/api/pair/confirm", sent.url.encodedPath)
+            val body = sent.body?.utf8().orEmpty()
             assertFalse(body.contains("pairing"))
             assertTrue(body.contains("\"result\":\"match\""))
-            assertNotNull(sent.getHeader("DPoP"))
+            assertNotNull(sent.headers["DPoP"])
         }
 
     @Test
     fun `a code used by another device gives its own message when the phone confirms`() =
         runBlocking<Unit> {
-            fake.enqueue(json("""{"error":"pairing_token_used"}""").setResponseCode(401))
+            fake.enqueue(json("""{"error":"pairing_token_used"}""").withCode(401))
 
             val error =
                 assertThrows(AccountException::class.java) {
@@ -247,7 +269,7 @@ class AccountClientTest {
     @Test
     fun `a token already used at the start gives the same message`() =
         runBlocking<Unit> {
-            fake.enqueue(json("""{"error":"pairing_token_used"}""").setResponseCode(401))
+            fake.enqueue(json("""{"error":"pairing_token_used"}""").withCode(401))
 
             val error =
                 assertThrows(AccountException::class.java) {
@@ -265,7 +287,7 @@ class AccountClientTest {
     @Test
     fun `a code used by another device gives its message whatever the status`() =
         runBlocking<Unit> {
-            fake.enqueue(json("""{"error":"pairing_token_used"}""").setResponseCode(409))
+            fake.enqueue(json("""{"error":"pairing_token_used"}""").withCode(409))
 
             val error =
                 assertThrows(AccountException::class.java) {
@@ -283,7 +305,7 @@ class AccountClientTest {
     @Test
     fun `a busy QR code gives its message whatever the status`() =
         runBlocking<Unit> {
-            fake.enqueue(json("""{"error":"pairing_busy"}""").setResponseCode(429))
+            fake.enqueue(json("""{"error":"pairing_busy"}""").withCode(429))
 
             val error =
                 assertThrows(AccountException::class.java) {
@@ -301,7 +323,7 @@ class AccountClientTest {
     @Test
     fun `a pairing the owner rejected ends the wait with that reason`() =
         runBlocking<Unit> {
-            fake.enqueue(json("""{"error":"pairing_rejected"}""").setResponseCode(401))
+            fake.enqueue(json("""{"error":"pairing_rejected"}""").withCode(401))
 
             val error =
                 assertThrows(AccountException::class.java) {
@@ -325,7 +347,7 @@ class AccountClientTest {
     @Test
     fun `unexpected status is reported with its code`() =
         runBlocking<Unit> {
-            fake.enqueue(MockResponse().setResponseCode(503))
+            fake.enqueue(MockResponse.Builder().code(503).build())
 
             val error =
                 assertThrows(AccountException::class.java) {
@@ -349,10 +371,10 @@ class AccountClientTest {
 
             assertTrue(revoked)
             val list = fake.server.takeRequest()
-            assertEquals("/api/keys", list.requestUrl!!.encodedPath)
+            assertEquals("/api/keys", list.url.encodedPath)
             val delete = fake.server.takeRequest()
             assertEquals("DELETE", delete.method)
-            assertEquals("/api/keys/42", delete.requestUrl!!.encodedPath)
+            assertEquals("/api/keys/42", delete.url.encodedPath)
         }
 
     @Test
@@ -365,9 +387,9 @@ class AccountClientTest {
 
             repeat(2) {
                 val sent = fake.server.takeRequest()
-                assertEquals("tsk_mine_full_secret", sent.getHeader("X-Api-Key"))
-                assertNull(sent.requestUrl!!.queryParameter("apiKey"))
-                assertFalse(sent.requestUrl.toString().contains("full_secret"))
+                assertEquals("tsk_mine_full_secret", sent.headers["X-Api-Key"])
+                assertNull(sent.url.queryParameter("apiKey"))
+                assertFalse(sent.url.toString().contains("full_secret"))
             }
         }
 
@@ -404,7 +426,9 @@ class AccountClientTest {
     }
 
     private fun json(body: String) =
-        MockResponse()
+        MockResponse
+            .Builder()
             .addHeader("Content-Type", "application/json")
-            .setBody(body)
+            .body(body)
+            .build()
 }

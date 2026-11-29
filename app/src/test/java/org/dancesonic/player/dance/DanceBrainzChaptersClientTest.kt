@@ -1,7 +1,7 @@
 package org.dancesonic.player.dance
 
 import kotlinx.coroutines.runBlocking
-import okhttp3.mockwebserver.MockResponse
+import mockwebserver3.MockResponse
 import org.dancesonic.player.testsupport.TestSubsonicServer
 import org.dancesonic.player.testsupport.tokenCredential
 import org.junit.Assert.assertEquals
@@ -73,8 +73,8 @@ class DanceBrainzChaptersClientTest {
 
             val request = server.server.takeRequest()
             assertEquals("GET", request.method)
-            assertEquals(chaptersPath, request.requestUrl?.encodedPath)
-            assertNull(request.getHeader("Authorization"))
+            assertEquals(chaptersPath, request.url.encodedPath)
+            assertNull(request.headers["Authorization"])
             assertEquals(ChapterList(version = "v2", lengthMs = 300_000, chapters = emptyList()), list)
         }
     }
@@ -97,9 +97,9 @@ class DanceBrainzChaptersClientTest {
 
             val request = server.server.takeRequest()
             assertEquals("POST", request.method)
-            assertEquals("\"v2\"", request.getHeader("If-Match"))
-            assertEquals("Bearer $token", request.getHeader("Authorization"))
-            assertEquals("""{"start_ms":61500}""", request.body.readUtf8())
+            assertEquals("\"v2\"", request.headers["If-Match"])
+            assertEquals("Bearer $token", request.headers["Authorization"])
+            assertEquals("""{"start_ms":61500}""", request.body?.utf8().orEmpty())
             assertEquals(false, result.pending)
         }
     }
@@ -122,8 +122,8 @@ class DanceBrainzChaptersClientTest {
 
             val request = server.server.takeRequest()
             assertEquals("PATCH", request.method)
-            assertEquals("$chaptersPath/112000", request.requestUrl?.encodedPath)
-            assertEquals("""{"title":"Ton doubl"}""", request.body.readUtf8())
+            assertEquals("$chaptersPath/112000", request.url.encodedPath)
+            assertEquals("""{"title":"Ton doubl"}""", request.body?.utf8().orEmpty())
         }
     }
 
@@ -156,11 +156,12 @@ class DanceBrainzChaptersClientTest {
                 server.server
                     .takeRequest()
                     .body
-                    .readUtf8(),
+                    ?.utf8()
+                    .orEmpty(),
             )
             val move = server.server.takeRequest()
-            assertEquals("""{"start_ms":115000}""", move.body.readUtf8())
-            assertNull(move.getHeader("If-Match"))
+            assertEquals("""{"start_ms":115000}""", move.body?.utf8().orEmpty())
+            assertNull(move.headers["If-Match"])
         }
     }
 
@@ -174,7 +175,7 @@ class DanceBrainzChaptersClientTest {
 
             val request = server.server.takeRequest()
             assertEquals("DELETE", request.method)
-            assertEquals("\"v4\"", request.getHeader("If-Match"))
+            assertEquals("\"v4\"", request.headers["If-Match"])
             assertTrue(result.pending)
         }
     }
@@ -182,7 +183,13 @@ class DanceBrainzChaptersClientTest {
     @Test
     fun `a refused version is reported with its status and a message for the user`() {
         TestSubsonicServer().use { server ->
-            server.enqueue(MockResponse().setResponseCode(412).setBody("""{"error":"version_mismatch"}"""))
+            server.enqueue(
+                MockResponse
+                    .Builder()
+                    .code(412)
+                    .body("""{"error":"version_mismatch"}""")
+                    .build(),
+            )
             val client = DanceBrainzChaptersClient(server.server.url("/"), server.plain)
 
             val error =
@@ -195,5 +202,10 @@ class DanceBrainzChaptersClientTest {
         }
     }
 
-    private fun json(body: String): MockResponse = MockResponse().setResponseCode(200).setBody(body)
+    private fun json(body: String): MockResponse =
+        MockResponse
+            .Builder()
+            .code(200)
+            .body(body)
+            .build()
 }

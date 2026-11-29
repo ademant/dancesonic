@@ -299,7 +299,7 @@ class FeedSyncTest {
 
             assertNull(result)
             // Only the extensions were asked for: no artists, albums or songs.
-            server.server.takeRequest().let { assertTrue(it.path.orEmpty().contains("getOpenSubsonicExtensions")) }
+            server.server.takeRequest().let { assertTrue(it.target.contains("getOpenSubsonicExtensions")) }
             assertEquals(1, server.server.requestCount)
             // And not again within the week.
             assertNull(repo.scheduledSync(server.client, WEEK))

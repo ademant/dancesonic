@@ -1,7 +1,7 @@
 package org.dancesonic.player.dance
 
 import kotlinx.coroutines.runBlocking
-import okhttp3.mockwebserver.MockResponse
+import mockwebserver3.MockResponse
 import org.dancesonic.player.testsupport.SoftwareDeviceSigner
 import org.dancesonic.player.testsupport.TestSubsonicServer
 import org.junit.Assert.assertEquals
@@ -28,7 +28,7 @@ class DanceBrainzDeviceAuthTest {
     @Test
     fun `a signed request carries a DPoP proof for its method and URL without the query`() {
         TestSubsonicServer().use { server ->
-            server.enqueue(MockResponse().setResponseCode(200))
+            server.enqueue(MockResponse.Builder().code(200).build())
             val http =
                 server.plain
                     .newBuilder()
@@ -51,8 +51,8 @@ class DanceBrainzDeviceAuthTest {
                 .close()
 
             val request = server.server.takeRequest()
-            val proof = request.getHeader("DPoP")!!
-            assertNull(request.getHeader(DEVICE_KEY_HEADER))
+            val proof = request.headers["DPoP"]!!
+            assertNull(request.headers[DEVICE_KEY_HEADER])
             val claims = String(Base64.getUrlDecoder().decode(proof.split('.')[1]))
             assertTrue(claims.contains("\"htm\":\"GET\""))
             assertTrue(claims.contains("\"htu\":\"${server.server.url("/api/v1/devices/me")}\""))
@@ -63,7 +63,7 @@ class DanceBrainzDeviceAuthTest {
     @Test
     fun `a request without a device header is sent unchanged`() {
         TestSubsonicServer().use { server ->
-            server.enqueue(MockResponse().setResponseCode(200))
+            server.enqueue(MockResponse.Builder().code(200).build())
             val http =
                 server.plain
                     .newBuilder()
@@ -82,14 +82,14 @@ class DanceBrainzDeviceAuthTest {
                 .close()
 
             val request = server.server.takeRequest()
-            assertNull(request.getHeader("DPoP"))
+            assertNull(request.headers["DPoP"])
         }
     }
 
     @Test
     fun `a paired device edits a rating with a proof and no bearer token`() {
         TestSubsonicServer().use { server ->
-            server.enqueue(MockResponse().setResponseCode(204))
+            server.enqueue(MockResponse.Builder().code(204).build())
             val http =
                 server.plain
                     .newBuilder()
@@ -110,11 +110,11 @@ class DanceBrainzDeviceAuthTest {
             assertEquals("PUT", request.method)
             assertEquals(
                 "/api/v1/recordings/5ec2d0c5-03e3-4d8b-9ad2-0c11a6b7a5d1/shoes",
-                request.requestUrl?.encodedPath,
+                request.url.encodedPath,
             )
-            assertNotNull(request.getHeader("DPoP"))
-            assertNull(request.getHeader("Authorization"))
-            assertNull(request.getHeader(DEVICE_KEY_HEADER))
+            assertNotNull(request.headers["DPoP"])
+            assertNull(request.headers["Authorization"])
+            assertNull(request.headers[DEVICE_KEY_HEADER])
         }
     }
 }

@@ -1,11 +1,11 @@
 package org.dancesonic.player.subsonic
 
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
-import okhttp3.mockwebserver.RecordedRequest
 import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
 import org.junit.After
@@ -33,12 +33,12 @@ class ApiKeyScopeTest {
         val serverCerts = HandshakeCertificates.Builder().heldCertificate(held).build()
         server =
             MockWebServer().apply {
-                useHttps(serverCerts.sslSocketFactory(), false)
+                useHttps(serverCerts.sslSocketFactory())
                 start()
             }
         otherPort =
             MockWebServer().apply {
-                useHttps(serverCerts.sslSocketFactory(), false)
+                useHttps(serverCerts.sslSocketFactory())
                 start()
             }
 
@@ -54,25 +54,25 @@ class ApiKeyScopeTest {
 
     @After
     fun tearDown() {
-        server.shutdown()
-        otherPort.shutdown()
+        server.close()
+        otherPort.close()
     }
 
     @Test
     fun `a REST request on the configured origin gets the key once, with the client parameters`() {
         val request = send(server, server.url("/rest/ping.view"))
 
-        assertEquals(listOf(API_KEY), request.requestUrl!!.queryParameterValues("apiKey"))
-        assertEquals(listOf("DanceSonic"), request.requestUrl!!.queryParameterValues("c"))
-        assertEquals(listOf("json"), request.requestUrl!!.queryParameterValues("f"))
+        assertEquals(listOf(API_KEY), request.url.queryParameterValues("apiKey"))
+        assertEquals(listOf("DanceSonic"), request.url.queryParameterValues("c"))
+        assertEquals(listOf("json"), request.url.queryParameterValues("f"))
     }
 
     @Test
     fun `the stream URL under the REST API still authenticates`() {
         val request = send(server, settings.streamUrl("song-1"))
 
-        assertEquals(listOf(API_KEY), request.requestUrl!!.queryParameterValues("apiKey"))
-        assertEquals(listOf("song-1"), request.requestUrl!!.queryParameterValues("id"))
+        assertEquals(listOf(API_KEY), request.url.queryParameterValues("apiKey"))
+        assertEquals(listOf("song-1"), request.url.queryParameterValues("id"))
     }
 
     @Test
@@ -84,21 +84,21 @@ class ApiKeyScopeTest {
                 .host("127.0.0.1")
                 .build()
 
-        assertNull(send(server, url).requestUrl!!.queryParameter("apiKey"))
+        assertNull(send(server, url).url.queryParameter("apiKey"))
     }
 
     @Test
     fun `a different port on the same host gets no key`() {
         val request = send(otherPort, otherPort.url("/rest/ping.view"))
 
-        assertNull(request.requestUrl!!.queryParameter("apiKey"))
+        assertNull(request.url.queryParameter("apiKey"))
     }
 
     @Test
     fun `a path outside the REST API gets no key`() {
         val request = send(server, server.url("/api/keys"))
 
-        assertNull(request.requestUrl!!.queryParameter("apiKey"))
+        assertNull(request.url.queryParameter("apiKey"))
     }
 
     @Test
@@ -111,7 +111,7 @@ class ApiKeyScopeTest {
                 .build()
         val request = send(server, url)
 
-        assertEquals(listOf(API_KEY), request.requestUrl!!.queryParameterValues("apiKey"))
+        assertEquals(listOf(API_KEY), request.url.queryParameterValues("apiKey"))
     }
 
     /** Sends one request to [target] and returns what the server received; [host] answers it. */
@@ -119,7 +119,7 @@ class ApiKeyScopeTest {
         host: MockWebServer,
         target: HttpUrl,
     ): RecordedRequest {
-        host.enqueue(MockResponse().setBody("{}"))
+        host.enqueue(MockResponse.Builder().body("{}").build())
         client.newCall(Request.Builder().url(target).build()).execute().close()
         return host.takeRequest()
     }

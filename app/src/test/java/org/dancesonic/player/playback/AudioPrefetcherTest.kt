@@ -8,9 +8,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
 import okhttp3.OkHttpClient
-import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -35,7 +35,7 @@ class AudioPrefetcherTest {
     @After
     fun stop() {
         scope.cancel()
-        server.shutdown()
+        server.close()
     }
 
     @Test
@@ -43,11 +43,13 @@ class AudioPrefetcherTest {
         runBlocking {
             // A slow body, so the second start comes while the first download is still running.
             server.enqueue(
-                MockResponse()
-                    .setResponseCode(206)
+                MockResponse
+                    .Builder()
+                    .code(206)
                     .setHeader("Content-Range", "bytes 0-5/6")
-                    .setBody("abcdef")
-                    .throttleBody(2, 100, TimeUnit.MILLISECONDS),
+                    .body("abcdef")
+                    .throttleBody(2, 100, TimeUnit.MILLISECONDS)
+                    .build(),
             )
             val context = ApplicationProvider.getApplicationContext<android.content.Context>()
             val cache = AudioCache(context)

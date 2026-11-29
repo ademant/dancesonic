@@ -1,6 +1,6 @@
 package org.dancesonic.player.subsonic
 
-import okhttp3.mockwebserver.MockResponse
+import mockwebserver3.MockResponse
 import org.dancesonic.player.testsupport.TestSubsonicServer
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -36,7 +36,7 @@ class ApiKeyPlacementTest {
                 .addInterceptor(
                     ApiKeyInterceptor { server.settings.withKeyInHeader(true) },
                 ).build()
-        server.enqueue(MockResponse().setBody("{}"))
+        server.enqueue(MockResponse.Builder().body("{}").build())
 
         http
             .newCall(
@@ -48,9 +48,9 @@ class ApiKeyPlacementTest {
             .close()
 
         val request = server.server.takeRequest()
-        assertEquals("test-api-key", request.getHeader("X-Api-Key"))
-        assertNull(request.requestUrl?.queryParameter("apiKey"))
-        assertEquals("DanceSonic", request.requestUrl?.queryParameter("c"))
+        assertEquals("test-api-key", request.headers["X-Api-Key"])
+        assertNull(request.url.queryParameter("apiKey"))
+        assertEquals("DanceSonic", request.url.queryParameter("c"))
     }
 
     @Test
@@ -60,7 +60,7 @@ class ApiKeyPlacementTest {
                 .newBuilder()
                 .addInterceptor(ApiKeyInterceptor { server.settings })
                 .build()
-        server.enqueue(MockResponse().setBody("{}"))
+        server.enqueue(MockResponse.Builder().body("{}").build())
 
         http
             .newCall(
@@ -72,8 +72,8 @@ class ApiKeyPlacementTest {
             .close()
 
         val request = server.server.takeRequest()
-        assertEquals("test-api-key", request.requestUrl?.queryParameter("apiKey"))
-        assertNull(request.getHeader("X-Api-Key"))
+        assertEquals("test-api-key", request.url.queryParameter("apiKey"))
+        assertNull(request.headers["X-Api-Key"])
     }
 
     @Test
@@ -84,7 +84,7 @@ class ApiKeyPlacementTest {
                 .addInterceptor(
                     ApiKeyInterceptor { server.settings.withKeyInHeader(true) },
                 ).build()
-        server.enqueue(MockResponse().setBody("{}"))
+        server.enqueue(MockResponse.Builder().body("{}").build())
 
         http
             .newCall(
@@ -98,8 +98,8 @@ class ApiKeyPlacementTest {
         assertNull(
             server.server
                 .takeRequest()
-                .requestUrl
-                ?.queryParameter("apiKey"),
+                .url
+                .queryParameter("apiKey"),
         )
     }
 

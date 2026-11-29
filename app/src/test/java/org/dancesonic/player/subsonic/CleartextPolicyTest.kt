@@ -5,12 +5,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -36,8 +36,8 @@ class CleartextPolicyTest {
     @After
     fun tearDown() {
         CleartextPolicy.remember(null)
-        server.shutdown()
-        other.shutdown()
+        server.close()
+        other.close()
     }
 
     private fun MockWebServer.at(path: String): HttpUrl = "http://$LOOPBACK:$port$path".toHttpUrl()
@@ -55,7 +55,7 @@ class CleartextPolicyTest {
 
     @Test
     fun `the opted-in server is reached over http`() {
-        server.enqueue(MockResponse().setBody("ok"))
+        server.enqueue(MockResponse.Builder().body("ok").build())
         CleartextPolicy.remember(optedIn(server.at("/")))
 
         assertEquals(200, get(server.at("/rest/ping.view")))
@@ -85,7 +85,7 @@ class CleartextPolicyTest {
 
     @Test
     fun `a server being connected is reachable during setup only`() {
-        server.enqueue(MockResponse().setBody("ok"))
+        server.enqueue(MockResponse.Builder().body("ok").build())
 
         val code =
             runBlocking {
@@ -151,7 +151,13 @@ class CleartextPolicyTest {
 
     @Test
     fun `a redirect from the opted-in server to another http server is not followed`() {
-        server.enqueue(MockResponse().setResponseCode(302).addHeader("Location", other.at("/elsewhere")))
+        server.enqueue(
+            MockResponse
+                .Builder()
+                .code(302)
+                .addHeader("Location", other.at("/elsewhere"))
+                .build(),
+        )
         CleartextPolicy.remember(optedIn(server.at("/")))
 
         assertThrows(CleartextRefusedException::class.java) { get(server.at("/rest/stream.view")) }

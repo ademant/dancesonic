@@ -6,10 +6,10 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import mockwebserver3.MockResponse
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
-import okhttp3.mockwebserver.MockResponse
 import okio.ByteString
 import okio.ByteString.Companion.toByteString
 import org.dancesonic.player.subsonic.ServerAuth
@@ -72,9 +72,9 @@ class RelayClientTest {
 
             assertEquals(listOf("studio-abc"), studios.map { it.id })
             assertEquals("Hall laptop", studios.single().name)
-            assertEquals("/api/relay/devices", request.path)
-            assertEquals("test-api-key", request.getHeader("X-Api-Key"))
-            assertFalse(request.path.orEmpty().contains("test-api-key"))
+            assertEquals("/api/relay/devices", request.target)
+            assertEquals("test-api-key", request.headers["X-Api-Key"])
+            assertFalse(request.target.contains("test-api-key"))
         }
 
     @Test
@@ -93,8 +93,8 @@ class RelayClientTest {
             val request = server.server.takeRequest()
 
             assertEquals("DELETE", request.method)
-            assertEquals("/api/relay/devices/studio-abc", request.path)
-            assertEquals("test-api-key", request.getHeader("X-Api-Key"))
+            assertEquals("/api/relay/devices/studio-abc", request.target)
+            assertEquals("test-api-key", request.headers["X-Api-Key"])
         }
 
     @Test
@@ -112,14 +112,14 @@ class RelayClientTest {
 
             relay.publishPhone("phone-xyz", "Pixel")
             val request = server.server.takeRequest()
-            val body = Json.parseToJsonElement(request.body.readUtf8()).jsonObject
+            val body = Json.parseToJsonElement(request.body?.utf8().orEmpty()).jsonObject
 
             assertEquals("PUT", request.method)
-            assertEquals("/api/relay/devices/phone-xyz", request.path)
+            assertEquals("/api/relay/devices/phone-xyz", request.target)
             assertEquals("phone", body["kind"]?.jsonPrimitive?.content)
             assertEquals("AQ", body["publicKey"]?.jsonPrimitive?.content)
             assertEquals("Pixel", body["name"]?.jsonPrimitive?.content)
-            assertEquals("test-api-key", request.getHeader("X-Api-Key"))
+            assertEquals("test-api-key", request.headers["X-Api-Key"])
         }
 
     @Test
@@ -153,7 +153,7 @@ class RelayClientTest {
                         webSocket.send("""{"type":"undelivered","to":"$studioId"}""")
                     }
                 }
-            server.enqueue(MockResponse().withWebSocketUpgrade(studioSide))
+            server.enqueue(MockResponse.Builder().webSocketUpgrade(studioSide).build())
 
             val pipe = relay.open("phone-xyz", studioId)
             val first = withTimeout(5_000) { pipe.incoming.receive() }
@@ -167,8 +167,8 @@ class RelayClientTest {
             assertEquals(studioId, to)
             assertArrayEquals(byteArrayOf(2, 7), payload)
             assertTrue(after.isClosed)
-            assertEquals("/api/relay/connect?device=phone-xyz", request.path)
-            assertEquals("test-api-key", request.getHeader("X-Api-Key"))
+            assertEquals("/api/relay/connect?device=phone-xyz", request.target)
+            assertEquals("test-api-key", request.headers["X-Api-Key"])
             pipe.close()
         }
 

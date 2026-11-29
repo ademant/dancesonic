@@ -6,9 +6,9 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.launch
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
 import okhttp3.OkHttpClient
-import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -30,7 +30,7 @@ class AudioCacheTest {
 
     @After
     fun stop() {
-        server.shutdown()
+        server.close()
     }
 
     private fun streamUri(): Uri = Uri.parse(server.url("/stream?id=song-1&apikey=secret").toString())
@@ -56,7 +56,14 @@ class AudioCacheTest {
 
     @Test
     fun `a track played once is read from disk the second time`() {
-        server.enqueue(MockResponse().setResponseCode(206).setHeader("Content-Range", "bytes 0-5/6").setBody("abcdef"))
+        server.enqueue(
+            MockResponse
+                .Builder()
+                .code(206)
+                .setHeader("Content-Range", "bytes 0-5/6")
+                .body("abcdef")
+                .build(),
+        )
         val cache = AudioCache(context)
         val factory = cache.dataSourceFactory(StreamDataSource.Factory(OkHttpDataSource.Factory(OkHttpClient())))
         val spec =
@@ -80,7 +87,14 @@ class AudioCacheTest {
 
     @Test
     fun `with the size known, a track played once is read from disk without a request`() {
-        server.enqueue(MockResponse().setResponseCode(206).setHeader("Content-Range", "bytes 0-5/6").setBody("abcdef"))
+        server.enqueue(
+            MockResponse
+                .Builder()
+                .code(206)
+                .setHeader("Content-Range", "bytes 0-5/6")
+                .body("abcdef")
+                .build(),
+        )
         val cache = AudioCache(context)
         val factory =
             cache.dataSourceFactory(StreamDataSource.Factory(OkHttpDataSource.Factory(OkHttpClient())) { 6L })
@@ -107,7 +121,12 @@ class AudioCacheTest {
     fun `a prefetched track is read from disk with one request in total`() =
         kotlinx.coroutines.runBlocking {
             server.enqueue(
-                MockResponse().setResponseCode(206).setHeader("Content-Range", "bytes 0-5/6").setBody("abcdef"),
+                MockResponse
+                    .Builder()
+                    .code(206)
+                    .setHeader("Content-Range", "bytes 0-5/6")
+                    .body("abcdef")
+                    .build(),
             )
             val cache = AudioCache(context)
             val upstream = StreamDataSource.Factory(OkHttpDataSource.Factory(OkHttpClient())) { 6L }
@@ -133,11 +152,13 @@ class AudioCacheTest {
         kotlinx.coroutines.runBlocking {
             // Slow body, so the read starts while the download is still running.
             server.enqueue(
-                MockResponse()
-                    .setResponseCode(206)
+                MockResponse
+                    .Builder()
+                    .code(206)
                     .setHeader("Content-Range", "bytes 0-5/6")
-                    .setBody("abcdef")
-                    .throttleBody(2, 100, java.util.concurrent.TimeUnit.MILLISECONDS),
+                    .body("abcdef")
+                    .throttleBody(2, 100, java.util.concurrent.TimeUnit.MILLISECONDS)
+                    .build(),
             )
             val cache = AudioCache(context)
             val upstream = StreamDataSource.Factory(OkHttpDataSource.Factory(OkHttpClient())) { 6L }
@@ -165,7 +186,13 @@ class AudioCacheTest {
     @Test
     fun `prefetching a track already on disk makes no request`() =
         kotlinx.coroutines.runBlocking {
-            server.enqueue(MockResponse().setResponseCode(200).setBody("abcdef"))
+            server.enqueue(
+                MockResponse
+                    .Builder()
+                    .code(200)
+                    .body("abcdef")
+                    .build(),
+            )
             val cache = AudioCache(context)
             val upstream = OkHttpDataSource.Factory(OkHttpClient())
 
@@ -179,10 +206,20 @@ class AudioCacheTest {
     fun `clearing removes the cached track, so it is downloaded again`() =
         kotlinx.coroutines.runBlocking {
             server.enqueue(
-                MockResponse().setResponseCode(206).setHeader("Content-Range", "bytes 0-5/6").setBody("abcdef"),
+                MockResponse
+                    .Builder()
+                    .code(206)
+                    .setHeader("Content-Range", "bytes 0-5/6")
+                    .body("abcdef")
+                    .build(),
             )
             server.enqueue(
-                MockResponse().setResponseCode(206).setHeader("Content-Range", "bytes 0-5/6").setBody("abcdef"),
+                MockResponse
+                    .Builder()
+                    .code(206)
+                    .setHeader("Content-Range", "bytes 0-5/6")
+                    .body("abcdef")
+                    .build(),
             )
             val cache = AudioCache(context)
             val factory = cache.dataSourceFactory(StreamDataSource.Factory(OkHttpDataSource.Factory(OkHttpClient())))

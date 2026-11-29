@@ -1,8 +1,8 @@
 package org.dancesonic.player.dance
 
 import kotlinx.coroutines.runBlocking
+import mockwebserver3.MockResponse
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.mockwebserver.MockResponse
 import org.dancesonic.player.testsupport.TestSubsonicServer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -23,10 +23,15 @@ class DanceBrainzClientTest {
 
             val request = server.server.takeRequest()
             assertEquals("POST", request.method)
-            assertEquals("/api/v1/recordings/lookup", request.requestUrl?.encodedPath)
-            assertNull(request.getHeader("Authorization"))
-            assertNull(request.requestUrl?.queryParameter("apiKey"))
-            assertTrue(request.body.readUtf8().contains("\"mbids\":[\"$MBID\"]"))
+            assertEquals("/api/v1/recordings/lookup", request.url.encodedPath)
+            assertNull(request.headers["Authorization"])
+            assertNull(request.url.queryParameter("apiKey"))
+            assertTrue(
+                request.body
+                    ?.utf8()
+                    .orEmpty()
+                    .contains("\"mbids\":[\"$MBID\"]"),
+            )
         }
     }
 
@@ -81,7 +86,13 @@ class DanceBrainzClientTest {
     @Test
     fun `a rate-limited batch throws so the caller can count it`() {
         TestSubsonicServer().use { server ->
-            server.enqueue(MockResponse().setResponseCode(429).setHeader("Retry-After", "2"))
+            server.enqueue(
+                MockResponse
+                    .Builder()
+                    .code(429)
+                    .setHeader("Retry-After", "2")
+                    .build(),
+            )
             val client = DanceBrainzClient(server.server.url("/"), server.plain)
 
             assertThrows(HttpException::class.java) {
@@ -127,8 +138,8 @@ class DanceBrainzClientTest {
                 "/api/v1/",
                 server.server
                     .takeRequest()
-                    .requestUrl
-                    ?.encodedPath,
+                    .url
+                    .encodedPath,
             )
         }
     }
@@ -148,7 +159,7 @@ class DanceBrainzClientTest {
     @Test
     fun `an unreachable or failing server fails the check with a message for the user`() {
         TestSubsonicServer().use { server ->
-            server.enqueue(MockResponse().setResponseCode(500))
+            server.enqueue(MockResponse.Builder().code(500).build())
             val client = DanceBrainzClient(server.server.url("/"), server.plain)
 
             val error = assertThrows(DanceBrainzException::class.java) { runBlocking { client.checkServer() } }
@@ -165,9 +176,11 @@ class DanceBrainzClientTest {
     }
 
     private fun json(body: String): MockResponse =
-        MockResponse()
+        MockResponse
+            .Builder()
             .addHeader("Content-Type", "application/json")
-            .setBody(body)
+            .body(body)
+            .build()
 
     private companion object {
         const val MBID = "7bd7f049-11ba-4e9b-90f0-570b81c62c8c"

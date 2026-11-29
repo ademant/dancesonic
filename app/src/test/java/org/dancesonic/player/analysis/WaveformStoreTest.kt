@@ -5,7 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import okhttp3.mockwebserver.MockResponse
+import mockwebserver3.MockResponse
 import org.dancesonic.player.data.db.DanceSonicDatabase
 import org.dancesonic.player.data.db.OnsetsEntity
 import org.dancesonic.player.data.db.WaveformEntity
@@ -58,7 +58,7 @@ class WaveformStoreTest {
     @Test
     fun `a stored server waveform is saved with its source and time`() =
         runBlocking {
-            server.enqueue(MockResponse().setBody(WAVEFORM_123))
+            server.enqueue(MockResponse.Builder().body(WAVEFORM_123).build())
 
             store.loadFromServer(SONG)
 
@@ -71,8 +71,15 @@ class WaveformStoreTest {
     @Test
     fun `a song the server is still working on is asked again after its wait`() =
         runBlocking {
-            server.enqueue(MockResponse().setResponseCode(202).setHeader("Retry-After", "1").setBody("{}"))
-            server.enqueue(MockResponse().setBody(WAVEFORM_123))
+            server.enqueue(
+                MockResponse
+                    .Builder()
+                    .code(202)
+                    .setHeader("Retry-After", "1")
+                    .body("{}")
+                    .build(),
+            )
+            server.enqueue(MockResponse.Builder().body(WAVEFORM_123).build())
 
             store.loadFromServer(SONG)
 
@@ -106,7 +113,7 @@ class WaveformStoreTest {
     @Test
     fun `onsets are stored with the waveform and read back`() =
         runBlocking {
-            server.enqueue(MockResponse().setBody(WITH_ONSETS))
+            server.enqueue(MockResponse.Builder().body(WITH_ONSETS).build())
 
             store.loadFromServer(SONG)
 
@@ -120,7 +127,7 @@ class WaveformStoreTest {
     fun `a server waveform stored before onsets existed is asked once more for them`() =
         runBlocking {
             db.waveformDao().upsert(WaveformEntity(SONG, "9", "server", 1L))
-            server.enqueue(MockResponse().setBody(WITH_ONSETS))
+            server.enqueue(MockResponse.Builder().body(WITH_ONSETS).build())
 
             store.loadFromServer(SONG)
 
@@ -131,7 +138,7 @@ class WaveformStoreTest {
     @Test
     fun `a server without onsets is not asked again at once`() =
         runBlocking {
-            server.enqueue(MockResponse().setBody(WAVEFORM_123))
+            server.enqueue(MockResponse.Builder().body(WAVEFORM_123).build())
             store.loadFromServer(SONG)
             assertNull(store.onsets(SONG))
 
@@ -146,7 +153,7 @@ class WaveformStoreTest {
             val dayAgo = System.currentTimeMillis() - WaveformStore.ONSETS_RECHECK_MS - 1
             db.waveformDao().upsert(WaveformEntity(SONG, "9", "server", 1L))
             db.waveformDao().upsertOnsets(OnsetsEntity(SONG, "", "", dayAgo))
-            server.enqueue(MockResponse().setBody(WITH_ONSETS))
+            server.enqueue(MockResponse.Builder().body(WITH_ONSETS).build())
 
             store.loadFromServer(SONG)
 
@@ -157,7 +164,7 @@ class WaveformStoreTest {
     @Test
     fun `clear removes the onsets too`() =
         runBlocking {
-            server.enqueue(MockResponse().setBody(WITH_ONSETS))
+            server.enqueue(MockResponse.Builder().body(WITH_ONSETS).build())
             store.loadFromServer(SONG)
 
             store.clear()
@@ -169,7 +176,7 @@ class WaveformStoreTest {
     @Test
     fun `a server with no waveform and no pending work stores nothing`() =
         runBlocking {
-            server.enqueue(MockResponse().setBody("""{"id":"$SONG","waveform":null}"""))
+            server.enqueue(MockResponse.Builder().body("""{"id":"$SONG","waveform":null}""").build())
 
             store.loadFromServer(SONG)
 
@@ -179,7 +186,13 @@ class WaveformStoreTest {
     @Test
     fun `a failed request stores nothing and does not throw`() =
         runBlocking {
-            server.enqueue(MockResponse().setResponseCode(500).setBody("{}"))
+            server.enqueue(
+                MockResponse
+                    .Builder()
+                    .code(500)
+                    .body("{}")
+                    .build(),
+            )
 
             store.loadFromServer(SONG)
 

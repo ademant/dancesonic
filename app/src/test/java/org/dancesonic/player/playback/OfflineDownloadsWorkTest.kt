@@ -21,10 +21,10 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
 import org.dancesonic.player.data.db.AlbumEntity
 import org.dancesonic.player.data.db.ArtistEntity
 import org.dancesonic.player.data.db.DanceSonicDatabase
@@ -79,7 +79,7 @@ class OfflineDownloadsWorkTest {
         scope.cancel()
         runBlocking { cache.clear() }
         db.close()
-        server.shutdown()
+        server.close()
     }
 
     private fun downloads(serverUrl: HttpUrl = "http://$LOOPBACK:${server.port}/".toHttpUrl()): OfflineDownloads =
@@ -111,7 +111,7 @@ class OfflineDownloadsWorkTest {
     fun `a pass downloads a kept track from the server, and a repeated pass asks for nothing`() =
         runBlocking {
             keepOneTrack()
-            server.enqueue(MockResponse().setBody(BODY))
+            server.enqueue(MockResponse.Builder().body(BODY).build())
             val offline = downloads()
 
             assertFalse(offline.runPasses())
@@ -139,7 +139,7 @@ class OfflineDownloadsWorkTest {
     fun `a server that fails the download is retried later`() =
         runBlocking {
             keepOneTrack()
-            server.enqueue(MockResponse().setResponseCode(503))
+            server.enqueue(MockResponse.Builder().code(503).build())
 
             assertTrue(downloads().runPasses())
             assertFalse(cache.holdsWhole("s-1", BODY.length.toLong()))

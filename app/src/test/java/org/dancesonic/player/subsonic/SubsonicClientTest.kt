@@ -1,10 +1,10 @@
 package org.dancesonic.player.subsonic
 
 import kotlinx.coroutines.runBlocking
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
 import okhttp3.OkHttpClient
-import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
-import okhttp3.mockwebserver.RecordedRequest
 import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
 import org.junit.After
@@ -35,7 +35,7 @@ class SubsonicClientTest {
 
         server =
             MockWebServer().apply {
-                useHttps(serverCerts.sslSocketFactory(), false)
+                useHttps(serverCerts.sslSocketFactory())
                 start()
             }
 
@@ -52,7 +52,7 @@ class SubsonicClientTest {
 
     @After
     fun tearDown() {
-        server.shutdown()
+        server.close()
     }
 
     @Test
@@ -73,8 +73,8 @@ class SubsonicClientTest {
             server.enqueue(okJson(EXTENSIONS_OK))
             client.checkConnection()
 
-            assertEquals("/rest/ping.view", server.takeRequest().requestUrl!!.encodedPath)
-            assertEquals("/rest/getOpenSubsonicExtensions.view", server.takeRequest().requestUrl!!.encodedPath)
+            assertEquals("/rest/ping.view", server.takeRequest().url.encodedPath)
+            assertEquals("/rest/getOpenSubsonicExtensions.view", server.takeRequest().url.encodedPath)
         }
 
     @Test
@@ -103,7 +103,13 @@ class SubsonicClientTest {
     @Test
     fun `http error statuses become SubsonicException`() =
         runBlocking {
-            server.enqueue(MockResponse().setResponseCode(500).setBody("boom"))
+            server.enqueue(
+                MockResponse
+                    .Builder()
+                    .code(500)
+                    .body("boom")
+                    .build(),
+            )
             val error =
                 assertThrows(SubsonicException::class.java) {
                     runBlocking { client.checkConnection() }
@@ -141,7 +147,7 @@ class SubsonicClientTest {
 
             assertEquals(listOf("al-1", "al-2", "al-3"), albums.map { it.id })
             server.takeRequest() // openSubsonicExtensions
-            val offsets = List(3) { server.takeRequest().requestUrl!!.queryParameter("offset") }
+            val offsets = List(3) { server.takeRequest().url.queryParameter("offset") }
             assertEquals(listOf("0", "2", "3"), offsets)
         }
 
@@ -173,7 +179,7 @@ class SubsonicClientTest {
             assertTrue(
                 server
                     .takeRequest()
-                    .requestUrl!!
+                    .url
                     .encodedPath
                     .endsWith("getAlbumList2.view"),
             )
@@ -202,20 +208,22 @@ class SubsonicClientTest {
     }
 
     private fun assertKeyOnly(request: RecordedRequest) {
-        val params = request.requestUrl!!.queryParameterNames
+        val params = request.url.queryParameterNames
         assertTrue("apiKey missing", params.contains("apiKey"))
-        assertEquals(API_KEY, request.requestUrl!!.queryParameter("apiKey"))
+        assertEquals(API_KEY, request.url.queryParameter("apiKey"))
         for (forbidden in listOf("u", "p", "t", "s")) {
             assertFalse("$forbidden must not be sent with apiKey", params.contains(forbidden))
         }
-        assertEquals("json", request.requestUrl!!.queryParameter("f"))
-        assertEquals("DanceSonic", request.requestUrl!!.queryParameter("c"))
+        assertEquals("json", request.url.queryParameter("f"))
+        assertEquals("DanceSonic", request.url.queryParameter("c"))
     }
 
     private fun okJson(body: String) =
-        MockResponse()
+        MockResponse
+            .Builder()
             .addHeader("Content-Type", "application/json")
-            .setBody(body)
+            .body(body)
+            .build()
 
     private companion object {
         const val API_KEY = "test-api-key-123"

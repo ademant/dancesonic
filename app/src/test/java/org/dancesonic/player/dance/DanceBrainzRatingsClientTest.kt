@@ -1,7 +1,7 @@
 package org.dancesonic.player.dance
 
 import kotlinx.coroutines.runBlocking
-import okhttp3.mockwebserver.MockResponse
+import mockwebserver3.MockResponse
 import org.dancesonic.player.testsupport.TestSubsonicServer
 import org.dancesonic.player.testsupport.tokenCredential
 import org.junit.Assert.assertEquals
@@ -31,8 +31,8 @@ class DanceBrainzRatingsClientTest {
 
             val request = server.server.takeRequest()
             assertEquals("GET", request.method)
-            assertEquals(ratingsPath, request.requestUrl?.encodedPath)
-            assertNull(request.getHeader("Authorization"))
+            assertEquals(ratingsPath, request.url.encodedPath)
+            assertNull(request.headers["Authorization"])
             assertEquals(RecordingRatings(shoesMedian = 3.5, shoesRaters = 4, myShoes = null), ratings)
         }
     }
@@ -48,7 +48,7 @@ class DanceBrainzRatingsClientTest {
             val ratings =
                 runBlocking { client.ratings(mbid, credential = tokenCredential("dbz_viewer_token_1234567890")) }
 
-            assertEquals("Bearer dbz_viewer_token_1234567890", server.server.takeRequest().getHeader("Authorization"))
+            assertEquals("Bearer dbz_viewer_token_1234567890", server.server.takeRequest().headers["Authorization"])
             assertEquals(5, ratings.myShoes)
             assertNull(ratings.shoesMedian)
         }
@@ -57,7 +57,7 @@ class DanceBrainzRatingsClientTest {
     @Test
     fun `setting a rating sends its value with the token`() {
         TestSubsonicServer().use { server ->
-            server.enqueue(MockResponse().setResponseCode(204))
+            server.enqueue(MockResponse.Builder().code(204).build())
             val client = DanceBrainzRatingsClient(server.server.url("/"), server.plain)
 
             runBlocking {
@@ -70,24 +70,24 @@ class DanceBrainzRatingsClientTest {
 
             val request = server.server.takeRequest()
             assertEquals("PUT", request.method)
-            assertEquals(shoesPath, request.requestUrl?.encodedPath)
-            assertEquals("Bearer dbz_viewer_token_1234567890", request.getHeader("Authorization"))
-            assertEquals("""{"value":4}""", request.body.readUtf8())
+            assertEquals(shoesPath, request.url.encodedPath)
+            assertEquals("Bearer dbz_viewer_token_1234567890", request.headers["Authorization"])
+            assertEquals("""{"value":4}""", request.body?.utf8().orEmpty())
         }
     }
 
     @Test
     fun `clearing a rating sends a delete with the token`() {
         TestSubsonicServer().use { server ->
-            server.enqueue(MockResponse().setResponseCode(204))
+            server.enqueue(MockResponse.Builder().code(204).build())
             val client = DanceBrainzRatingsClient(server.server.url("/"), server.plain)
 
             runBlocking { client.clearShoes(mbid, credential = tokenCredential("dbz_viewer_token_1234567890")) }
 
             val request = server.server.takeRequest()
             assertEquals("DELETE", request.method)
-            assertEquals(shoesPath, request.requestUrl?.encodedPath)
-            assertEquals("Bearer dbz_viewer_token_1234567890", request.getHeader("Authorization"))
+            assertEquals(shoesPath, request.url.encodedPath)
+            assertEquals("Bearer dbz_viewer_token_1234567890", request.headers["Authorization"])
         }
     }
 
@@ -113,7 +113,13 @@ class DanceBrainzRatingsClientTest {
     @Test
     fun `a server that refuses the token gives a message for the user and the status`() {
         TestSubsonicServer().use { server ->
-            server.enqueue(MockResponse().setResponseCode(401).setBody("{}"))
+            server.enqueue(
+                MockResponse
+                    .Builder()
+                    .code(401)
+                    .body("{}")
+                    .build(),
+            )
             val client = DanceBrainzRatingsClient(server.server.url("/"), server.plain)
 
             val error =
@@ -137,7 +143,11 @@ class DanceBrainzRatingsClientTest {
     fun `a removed device is told to pair again (#69)`() {
         TestSubsonicServer().use { server ->
             server.enqueue(
-                MockResponse().setResponseCode(401).setBody("""{"error":{"code":"device_unknown","message":"x"}}"""),
+                MockResponse
+                    .Builder()
+                    .code(401)
+                    .body("""{"error":{"code":"device_unknown","message":"x"}}""")
+                    .build(),
             )
             val client = DanceBrainzRatingsClient(server.server.url("/"), server.plain)
 
@@ -160,5 +170,10 @@ class DanceBrainzRatingsClientTest {
         assertNull(refusalMessage(null))
     }
 
-    private fun json(body: String): MockResponse = MockResponse().setResponseCode(200).setBody(body)
+    private fun json(body: String): MockResponse =
+        MockResponse
+            .Builder()
+            .code(200)
+            .body(body)
+            .build()
 }
