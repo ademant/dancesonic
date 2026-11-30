@@ -152,6 +152,7 @@ class DanceBrainzViewModel(
         viewModelScope.launch {
             val note = revokeCredential(container.danceBrainzTokens.credential.first())
             val unsent = container.edits.forgetAccount()
+            container.preludes.forgetAccount()
             container.danceBrainzTokens.clear()
             _state.value =
                 DanceBrainzUiState(

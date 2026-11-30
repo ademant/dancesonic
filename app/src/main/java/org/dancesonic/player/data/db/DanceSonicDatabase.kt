@@ -15,6 +15,7 @@ import androidx.room.RoomDatabase
         PlaylistEntity::class,
         PlaylistItemEntity::class,
         ShoesRatingEntity::class,
+        PreludeEntity::class,
         EditEntity::class,
         KeptCollectionEntity::class,
         ChapterEntity::class,
@@ -22,7 +23,7 @@ import androidx.room.RoomDatabase
         OnsetsEntity::class,
         ScrobbleQueueEntity::class,
     ],
-    version = 17,
+    version = 18,
     exportSchema = true,
 )
 abstract class DanceSonicDatabase : RoomDatabase() {
@@ -41,6 +42,8 @@ abstract class DanceSonicDatabase : RoomDatabase() {
     abstract fun playlistItemDao(): PlaylistItemDao
 
     abstract fun shoesRatingDao(): ShoesRatingDao
+
+    abstract fun preludeDao(): PreludeDao
 
     abstract fun editQueueDao(): EditQueueDao
 
@@ -73,6 +76,7 @@ abstract class DanceSonicDatabase : RoomDatabase() {
                     MIGRATION_14_15,
                     MIGRATION_15_16,
                     MIGRATION_16_17,
+                    MIGRATION_17_18,
                 ).setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
                 // Room turns foreign keys on itself, because the schema declares some (#127).
                 // No fallbackToDestructiveMigration: playlists and cached metadata must survive upgrades.

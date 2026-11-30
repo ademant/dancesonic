@@ -252,3 +252,22 @@ val MIGRATION_16_17 =
 
 private const val FROM_16 = 16
 private const val TO_17 = 17
+
+/**
+ * Adds the spread of the listener's tapped tempo (#162) and a local cache of DanceBrainz preludes (#160). Existing
+ * personal tempos stay readable with a null spread; the prelude cache starts empty.
+ */
+val MIGRATION_17_18 =
+    object : Migration(FROM_17, TO_18) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `track` ADD COLUMN `userBpmDeviation` REAL")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `prelude` " +
+                    "(`mbid` TEXT NOT NULL, `seconds` INTEGER NOT NULL, `checkedAt` INTEGER NOT NULL, " +
+                    "PRIMARY KEY(`mbid`))",
+            )
+        }
+    }
+
+private const val FROM_17 = 17
+private const val TO_18 = 18

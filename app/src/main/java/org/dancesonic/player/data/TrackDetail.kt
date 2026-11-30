@@ -14,4 +14,6 @@ data class TrackDetail(
     val danceTypes: List<String>,
     /** The listener's own tempo for this track, saved to their account. Null when they have not set one. */
     val userBpm: Int? = null,
+    /** Sample standard deviation of the taps behind [userBpm], in BPM. Null when it was not recorded. */
+    val userBpmDeviation: Double? = null,
 )

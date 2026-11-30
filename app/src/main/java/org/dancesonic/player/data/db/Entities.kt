@@ -60,6 +60,11 @@ data class TrackEntity(
     val bpm: Int? = null,
     /** Tempo tapped by the listener and saved to their account. Takes precedence over [bpm] for playback. */
     val userBpm: Int? = null,
+    /**
+     * Sample standard deviation, in BPM, of the taps that produced [userBpm]. Null for an older saved tempo whose
+     * spread was not recorded, or after the account reports a tempo set on another device.
+     */
+    val userBpmDeviation: Double? = null,
     /** ReplayGain track gain in dB, from the server. Null when the file has none. */
     val trackGain: Double? = null,
     /** ReplayGain track peak, linear. Null when the file has none. */
@@ -130,6 +135,17 @@ data class ShoesRatingEntity(
     val myShoes: Int?,
     val median: Double?,
     val raters: Int,
+    val checkedAt: Long,
+)
+
+/**
+ * The viewer's own prelude last read from or written to DanceBrainz, in whole seconds from the start of the recording.
+ * No row means the viewer has no prelude, so the waveform shows no marker.
+ */
+@Entity(tableName = "prelude")
+data class PreludeEntity(
+    @PrimaryKey val mbid: String,
+    val seconds: Int,
     val checkedAt: Long,
 )
 

@@ -23,8 +23,8 @@ internal suspend fun <T> danceBrainzCall(block: suspend () -> T): T =
     }
 
 /**
- * The message for a DanceBrainz refusal code that concerns this phone's sign-in (#69), or null for any other code. A
- * paired device is refused with these when it is not approved yet, was removed, or sent an invalid or repeated proof.
+ * The message for a DanceBrainz refusal code the app understands, or null for any other code. This covers this
+ * phone's sign-in (#69) and the reasons a prelude can be refused (#160).
  */
 internal fun refusalMessage(code: String?): String? =
     when (code) {
@@ -32,6 +32,10 @@ internal fun refusalMessage(code: String?): String? =
         "device_unknown" -> "This phone was removed on the DanceBrainz account page. Pair it again."
         "proof_invalid" -> "This phone's key was refused. Pair the phone again."
         "proof_replayed" -> "DanceBrainz refused a repeated request. Try again."
+        "account_inactive" -> "Verify your DanceBrainz account before saving a prelude."
+        "invalid_prelude" -> "A prelude must be a whole number of seconds from 1 to 600."
+        "prelude_too_long" -> "The prelude must be shorter than the recording."
+        "invalid_mbid" -> "DanceBrainz does not know this recording."
         else -> null
     }
 

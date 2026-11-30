@@ -45,6 +45,7 @@ import org.dancesonic.player.data.db.AlbumEntity
 import org.dancesonic.player.data.db.ChapterEntity
 import org.dancesonic.player.data.db.EditEntity
 import org.dancesonic.player.data.db.PlaylistItemRow
+import org.dancesonic.player.playback.TempoEstimate
 import org.dancesonic.player.security.ServerSettingsStore
 import org.dancesonic.player.subsonic.CleartextPolicy
 import org.dancesonic.player.subsonic.DeviceKeys
@@ -639,11 +640,21 @@ class LibraryViewModel(
     fun danceNames(mbid: String): Flow<List<String>> = container.edits.observeDances(mbid)
 
     /** The track now playing, with its details from the local database. Null when nothing plays. */
+    @OptIn(ExperimentalCoroutinesApi::class)
     val nowPlaying: StateFlow<TrackDetail?> =
         container.player.state
             .map { it.nowPlayingId }
             .distinctUntilChanged()
             .mapLatest { id -> id?.let { container.library.trackDetail(it) } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
+
+    /** The viewer's prelude of the track now playing, for the marker in the waveform. Null when there is none. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val nowPlayingPreludeSeconds: StateFlow<Int?> =
+        nowPlaying
+            .map { it?.track?.mbid }
+            .distinctUntilChanged()
+            .flatMapLatest { mbid -> if (mbid == null) flowOf(null) else container.preludes.observe(mbid) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
     /** The chapter marks of recording [mbid] as stored on the phone, in order. */
@@ -689,6 +700,34 @@ class LibraryViewModel(
         }
     }
 
+    private val _preludeMessage = MutableStateFlow<String?>(null)
+
+    /** What the last prelude change said, including why it was refused. Null when nothing to say. */
+    val preludeMessage: StateFlow<String?> = _preludeMessage.asStateFlow()
+
+    /** Sets the prelude of the track now playing to [seconds] from its start, through DanceBrainz. */
+    fun setPrelude(seconds: Int) {
+        val mbid = nowPlaying.value?.track?.mbid
+        if (mbid == null) {
+            _preludeMessage.value = "This recording has no MusicBrainz ID, so its prelude cannot be saved"
+            return
+        }
+        viewModelScope.launch {
+            _preludeMessage.value =
+                try {
+                    container.preludes.set(mbid, seconds)
+                    "Prelude saved at ${formatLength(seconds)}"
+                } catch (e: DanceBrainzException) {
+                    e.message ?: "Prelude was not saved"
+                }
+        }
+    }
+
+    /** Clears the message of the last prelude change, once it has been shown. */
+    fun clearPreludeMessage() {
+        _preludeMessage.value = null
+    }
+
     /**
      * The cover art of album [albumId] at most [size] pixels on its longer side, on the configured server. Null while
      * no server is set. The URL holds no API key; the image loader adds it.
@@ -732,13 +771,13 @@ class LibraryViewModel(
     /** What the last personal-tempo change said: whether it was saved to the account or stays on the phone. */
     val bpmMessage: StateFlow<String?> = container.userBpms.message
 
-    /** Saves [bpm] as the listener's own tempo for [id], keeping the loaded queue's tempo in step. */
+    /** Saves [estimate] as the listener's own tempo for [id], keeping the loaded queue's tempo in step. */
     fun setPersonalBpm(
         id: String,
-        bpm: Int,
+        estimate: TempoEstimate,
     ) {
-        container.userBpms.set(id, bpm)
-        container.player.userBpmChanged(id, bpm)
+        container.userBpms.set(id, estimate)
+        container.player.userBpmChanged(id, estimate.bpm)
     }
 
     /** Removes the listener's tempo for [id], so the library's tempo is used again. */

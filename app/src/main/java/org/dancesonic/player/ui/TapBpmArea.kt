@@ -26,9 +26,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import org.dancesonic.player.playback.TapTempoEstimator
+import org.dancesonic.player.playback.TempoEstimate
+import java.util.Locale
 
 private const val TAP_DESCRIPTION = "Tap the beat to guess this track's tempo"
 private const val RESET_GRACE_MS = 100L
+
+/** The spread of the taps next to a BPM, in BPM units. US formatting keeps the decimal point stable. */
+private fun deviationText(deviation: Double): String = "±${String.format(Locale.US, "%.1f", deviation)} BPM"
 
 /**
  * A large tap target that guesses a tempo from the gaps between taps. The estimate is only a guess until [onSet] is
@@ -39,13 +44,14 @@ private const val RESET_GRACE_MS = 100L
 internal fun TapBpmArea(
     trackId: String,
     savedBpm: Int?,
-    onSet: (Int) -> Unit,
+    savedDeviation: Double? = null,
+    onSet: (TempoEstimate) -> Unit,
     onClear: () -> Unit,
     message: String?,
     nowMs: () -> Long = System::currentTimeMillis,
 ) {
     val estimator = remember(trackId) { TapTempoEstimator(nowMs) }
-    var estimate by remember(trackId) { mutableStateOf<Int?>(null) }
+    var estimate by remember(trackId) { mutableStateOf<TempoEstimate?>(null) }
     var taps by remember(trackId) { mutableStateOf(0) }
     var lastTapAt by remember(trackId) { mutableLongStateOf(0L) }
 
@@ -82,9 +88,10 @@ internal fun TapBpmArea(
         ) {
             Text("Tap tempo", style = MaterialTheme.typography.labelMedium)
             Text(
-                estimate?.let { "$it BPM" } ?: "Tap the beat",
+                estimate?.let { "${it.bpm} BPM" } ?: "Tap the beat",
                 style = MaterialTheme.typography.headlineSmall,
             )
+            estimate?.let { Text(deviationText(it.deviationBpm), style = MaterialTheme.typography.bodySmall) }
             Text(
                 if (taps < TapTempoEstimator.MIN_TAPS) {
                     "Tap ${TapTempoEstimator.MIN_TAPS - taps} more times"
@@ -93,7 +100,10 @@ internal fun TapBpmArea(
                 },
                 style = MaterialTheme.typography.bodySmall,
             )
-            savedBpm?.let { Text("My BPM: $it", style = MaterialTheme.typography.bodySmall) }
+            savedBpm?.let { bpm ->
+                val spread = savedDeviation?.let { " ${deviationText(it)}" }.orEmpty()
+                Text("My BPM: $bpm$spread", style = MaterialTheme.typography.bodySmall)
+            }
             // One button per row: beside each other they squeeze "Forget" into a one-character column on a phone.
             TextButton(onClick = { estimate?.let(onSet) }, enabled = estimate != null) { Text("Set my BPM") }
             if (savedBpm != null) {

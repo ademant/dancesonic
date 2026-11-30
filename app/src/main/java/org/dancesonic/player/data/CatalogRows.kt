@@ -170,7 +170,11 @@ internal suspend fun DanceSonicDatabase.writeItemRows(
 
 /** Carries a saved personal tempo onto a row built from the server, which need not report one. */
 internal fun TrackEntity.withStoredUserBpm(stored: TrackEntity?): TrackEntity =
-    if (userBpm == null && stored?.userBpm != null) copy(userBpm = stored.userBpm) else this
+    if (userBpm == null && stored?.userBpm != null) {
+        copy(userBpm = stored.userBpm, userBpmDeviation = stored.userBpmDeviation)
+    } else {
+        this
+    }
 
 internal fun artistName(raw: String?): String = raw.orEmpty().ifBlank { "Unknown artist" }
 

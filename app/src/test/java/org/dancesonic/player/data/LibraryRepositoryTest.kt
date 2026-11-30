@@ -368,12 +368,13 @@ class LibraryRepositoryTest {
         runBlocking(Dispatchers.IO) {
             enqueueSmallLibrary()
             LibraryRepository(db, NoDanceMetadataSource, clock = { 1_000L }).sync(server.client)
-            db.trackDao().setUserBpm("s-1", 132)
+            db.trackDao().setUserBpm("s-1", 132, 3.5)
 
             enqueueSmallLibrary()
             LibraryRepository(db, NoDanceMetadataSource, clock = { 2_000L }).sync(server.client)
 
             assertEquals(132, db.trackDao().get("s-1")?.userBpm)
+            assertEquals(3.5, db.trackDao().get("s-1")?.userBpmDeviation ?: -1.0, 0.001)
         }
 
     @Test
