@@ -1,5 +1,6 @@
 package org.dancesonic.player.data
 
+import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.Dispatchers
@@ -20,6 +21,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.File
+import java.util.UUID
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -114,7 +117,7 @@ class TrackTempoTest {
     fun `the listener's own tempo wins over the server's tempo`() =
         runBlocking(Dispatchers.IO) {
             seedTrack(id = "s-1", mbid = "rec-1", bpm = 118)
-            db.trackDao().setUserBpm("s-1", 132)
+            db.trackDao().setUserBpm("s-1", 132, 4.5)
 
             val row =
                 db
@@ -125,6 +128,51 @@ class TrackTempoTest {
             assertEquals(132, row.tempoBpm)
             assertEquals(118, row.track.bpm)
             assertEquals(132, row.track.userBpm)
+            assertEquals(4.5, row.track.userBpmDeviation ?: -1.0, 0.001)
+        }
+
+    @Test
+    fun `a saved tempo and its deviation load together into the detail`() =
+        runBlocking(Dispatchers.IO) {
+            seedTrack(id = "s-1", mbid = "rec-1", bpm = 118)
+            db.trackDao().setUserBpm("s-1", 132, 4.5)
+            val repo = LibraryRepository(db, NoDanceMetadataSource)
+
+            val detail = repo.trackDetail("s-1")
+
+            assertEquals(132, detail?.userBpm)
+            assertEquals(4.5, detail?.userBpmDeviation ?: -1.0, 0.001)
+            assertEquals(132, detail?.bpm)
+        }
+
+    @Test
+    fun `a saved tempo and its deviation survive a database restart`() =
+        runBlocking(Dispatchers.IO) {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val name = "tempo-${UUID.randomUUID()}"
+            val file = context.getDatabasePath(name)
+
+            fun open() =
+                Room
+                    .databaseBuilder(context, DanceSonicDatabase::class.java, name)
+                    .allowMainThreadQueries()
+                    .build()
+            try {
+                db = open()
+                seedTrack(id = "s-1", mbid = "rec-1", bpm = 118)
+                db.trackDao().setUserBpm("s-1", 132, 4.5)
+
+                db.close()
+                db = open()
+
+                val detail = LibraryRepository(db, NoDanceMetadataSource).trackDetail("s-1")
+                assertEquals(132, detail?.userBpm)
+                assertEquals(4.5, detail?.userBpmDeviation ?: -1.0, 0.001)
+            } finally {
+                db.close()
+                listOf(file, File("${file.path}-wal"), File("${file.path}-shm"), File("${file.path}-journal"))
+                    .forEach { it.delete() }
+            }
         }
 
     private companion object {

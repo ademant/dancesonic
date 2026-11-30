@@ -5,6 +5,7 @@ import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
 import org.dancesonic.player.data.db.MIGRATION_10_11
 import org.dancesonic.player.data.db.MIGRATION_16_17
+import org.dancesonic.player.data.db.MIGRATION_17_18
 import org.dancesonic.player.data.db.MIGRATION_1_2
 import org.dancesonic.player.data.db.MIGRATION_2_3
 import org.dancesonic.player.data.db.MIGRATION_3_4
@@ -311,6 +312,51 @@ class DanceSonicMigrationTest {
             db.query("SELECT userBpm FROM track WHERE id = 's-1'").use { cursor ->
                 assertTrue(cursor.moveToFirst())
                 assertEquals(132, cursor.getInt(0))
+            }
+        }
+    }
+
+    @Test
+    fun `migration 17 to 18 keeps saved tempos and starts the prelude cache empty`() {
+        val config =
+            SupportSQLiteOpenHelper.Configuration
+                .builder(ApplicationProvider.getApplicationContext())
+                .name(null)
+                .callback(
+                    object : SupportSQLiteOpenHelper.Callback(1) {
+                        override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) = Unit
+
+                        override fun onUpgrade(
+                            db: androidx.sqlite.db.SupportSQLiteDatabase,
+                            oldVersion: Int,
+                            newVersion: Int,
+                        ) = Unit
+                    },
+                ).build()
+        val helper = FrameworkSQLiteOpenHelperFactory().create(config)
+        helper.use {
+            val db = it.writableDatabase
+            db.execSQL(
+                "CREATE TABLE `track` (`id` TEXT NOT NULL, `bpm` INTEGER, `userBpm` INTEGER, PRIMARY KEY(`id`))",
+            )
+            db.execSQL("INSERT INTO track (id, bpm, userBpm) VALUES ('s-1', 118, 132)")
+
+            MIGRATION_17_18.migrate(db)
+
+            db.query("SELECT bpm, userBpm, userBpmDeviation FROM track WHERE id = 's-1'").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(118, cursor.getInt(0))
+                assertEquals(132, cursor.getInt(1))
+                assertTrue(cursor.isNull(2))
+            }
+            db.execSQL("UPDATE track SET userBpmDeviation = 3.5 WHERE id = 's-1'")
+            db.query("SELECT userBpmDeviation FROM track WHERE id = 's-1'").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(3.5, cursor.getDouble(0), 0.001)
+            }
+            db.query("SELECT COUNT(*) FROM prelude").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(0, cursor.getInt(0))
             }
         }
     }

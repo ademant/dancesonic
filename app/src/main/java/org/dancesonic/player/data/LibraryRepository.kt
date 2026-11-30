@@ -118,7 +118,7 @@ class LibraryRepository(
         val track = row.track
         val albumName = db.albumDao().get(track.albumId)?.name
         val danceTypes = track.mbid?.let { db.danceMetadataDao().danceTypesFor(it) }.orEmpty()
-        return TrackDetail(track, albumName, row.tempoBpm, danceTypes, track.userBpm)
+        return TrackDetail(track, albumName, row.tempoBpm, danceTypes, track.userBpm, track.userBpmDeviation)
     }
 
     suspend fun tracks(ids: List<String>): List<TrackEntity> = db.trackDao().getAll(ids)
@@ -288,6 +288,9 @@ class LibraryRepository(
                     syncedAt = now,
                     bpm = song.bpm?.takeIf { it in TEMPO_RANGE },
                     userBpm = song.userBpm?.takeIf { it in TEMPO_RANGE } ?: current.userBpm,
+                    // A tempo from the account has no local tap spread; only a carried-over local one keeps its own.
+                    userBpmDeviation =
+                        if (song.userBpm?.takeIf { it in TEMPO_RANGE } == null) current.userBpmDeviation else null,
                     trackGain = song.replayGain?.trackGain,
                     trackPeak = song.replayGain?.trackPeak,
                     sizeBytes = song.size?.takeIf { it > 0 },

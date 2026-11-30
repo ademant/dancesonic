@@ -404,7 +404,16 @@ fun PlayerBar(
             if (state.idle) TextButton(onClick = { showIdleControls = false }) { Text(HIDE_CONTROLS) }
             TextButton(onClick = onExpand) { Text("Queue") }
         }
-        SeekBar(player, libraryVm.nowPlayingWaveform)
+        SeekBar(
+            playback = player.progress,
+            onSeek = player::seekTo,
+            waveform = libraryVm.nowPlayingWaveform,
+            preludeSeconds = libraryVm.nowPlayingPreludeSeconds,
+            preludeMessage = libraryVm.preludeMessage,
+            trackId = state.nowPlayingId,
+            onSetPrelude = libraryVm::setPrelude,
+            onClearPreludeMessage = libraryVm::clearPreludeMessage,
+        )
         TransportRow(player)
         TempoRow(playbackVm, state.trackBpm)
     }

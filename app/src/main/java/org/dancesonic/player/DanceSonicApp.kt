@@ -18,6 +18,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -27,6 +28,7 @@ import okio.Path.Companion.toOkioPath
 import org.dancesonic.player.analysis.AnalysisClient
 import org.dancesonic.player.analysis.WaveformStore
 import org.dancesonic.player.dance.DanceBrainzClient
+import org.dancesonic.player.dance.DanceBrainzException
 import org.dancesonic.player.dance.DanceBrainzSettingsStore
 import org.dancesonic.player.dance.DanceBrainzSource
 import org.dancesonic.player.dance.DanceBrainzTokenStore
@@ -36,6 +38,7 @@ import org.dancesonic.player.data.KeptCollections
 import org.dancesonic.player.data.LibraryRepository
 import org.dancesonic.player.data.LogcatSyncTimings
 import org.dancesonic.player.data.PlaylistRepository
+import org.dancesonic.player.data.PreludeEdits
 import org.dancesonic.player.data.Scrobbles
 import org.dancesonic.player.data.SyncStateStore
 import org.dancesonic.player.data.SyncTimings
@@ -272,6 +275,14 @@ class AppContainer(
     /** Chapter marks changed on DanceBrainz. Sent at once; a failed send is shown, not queued. */
     val chapters = ChapterEdits(database, danceBrainzTokens, { currentDanceBrainzUrl })
 
+    /** The viewer's prelude on DanceBrainz, cached per recording for the waveform (#160). */
+    val preludes =
+        PreludeEdits(
+            database,
+            credential = { danceBrainzTokens.credential.first() },
+            baseUrl = { currentDanceBrainzUrl },
+        )
+
     val library =
         LibraryRepository(
             database,
@@ -409,11 +420,16 @@ class AppContainer(
         val settings = currentSettings ?: return
         appScope.launch {
             // The shoes rating is cached, and read again at most once a day. A failure leaves the cached value.
-            database
-                .trackDao()
-                .get(songId)
-                ?.mbid
-                ?.let { edits.refreshShoes(listOf(it)) }
+            val mbid = database.trackDao().get(songId)?.mbid
+            mbid?.let { edits.refreshShoes(listOf(it)) }
+            if (mbid != null) {
+                try {
+                    preludes.refresh(mbid)
+                } catch (e: DanceBrainzException) {
+                    // A failed read leaves the last cached prelude; the write itself still reports failures to the UI.
+                    Log.d(TAG, "Prelude refresh failed: ${e.message}")
+                }
+            }
         }
         refreshTrack(songId)
     }

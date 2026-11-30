@@ -12,6 +12,7 @@ import org.dancesonic.player.data.db.AlbumEntity
 import org.dancesonic.player.data.db.ArtistEntity
 import org.dancesonic.player.data.db.DanceSonicDatabase
 import org.dancesonic.player.data.db.TrackEntity
+import org.dancesonic.player.playback.TempoEstimate
 import org.dancesonic.player.subsonic.UserBpmReporter
 import org.dancesonic.player.testsupport.TestSubsonicServer
 import org.junit.After
@@ -55,10 +56,11 @@ class UserBpmEditorTest {
             seedTrack()
             server.enqueueJson(OK)
             val editor = editor()
-            editor.set("s-1", 124)
+            editor.set("s-1", TempoEstimate(124, 3.25))
 
             assertEquals(userBpmSaved(124), editor.message.first { it != null })
             assertEquals(124, db.trackDao().get("s-1")?.userBpm)
+            assertEquals(3.25, db.trackDao().get("s-1")?.userBpmDeviation ?: -1.0, 0.001)
             assertEquals(
                 "124",
                 server.server
@@ -74,7 +76,7 @@ class UserBpmEditorTest {
             seedTrack()
             server.enqueueJson(OK)
             val editor = editor()
-            editor.set("s-1", 132)
+            editor.set("s-1", TempoEstimate(132, 1.5))
             editor.message.first { it != null }
             server.server.takeRequest()
             server.enqueueJson(OK)
@@ -83,6 +85,7 @@ class UserBpmEditorTest {
 
             assertEquals(USER_BPM_CLEARED, editor.message.first { it == USER_BPM_CLEARED })
             assertEquals(null, db.trackDao().get("s-1")?.userBpm)
+            assertEquals(null, db.trackDao().get("s-1")?.userBpmDeviation)
             assertEquals(
                 "0",
                 server.server
@@ -104,10 +107,11 @@ class UserBpmEditorTest {
                     scope = scope,
                     io = dispatcher,
                 )
-            editor.set("s-1", 126)
+            editor.set("s-1", TempoEstimate(126, 2.5))
 
             assertEquals(USER_BPM_LOCAL_ONLY, editor.message.first { it != null })
             assertEquals(126, db.trackDao().get("s-1")?.userBpm)
+            assertEquals(2.5, db.trackDao().get("s-1")?.userBpmDeviation ?: -1.0, 0.001)
         }
 
     private fun editor(): UserBpmEditor =

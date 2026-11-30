@@ -138,11 +138,12 @@ interface TrackDao {
     @Query("SELECT id FROM track")
     suspend fun allIds(): List<String>
 
-    /** Sets the listener's own tempo, or clears it with null. */
-    @Query("UPDATE track SET userBpm = :bpm WHERE id = :id")
+    /** Sets the listener's own tempo and the spread of its taps, or clears both with nulls. */
+    @Query("UPDATE track SET userBpm = :bpm, userBpmDeviation = :deviation WHERE id = :id")
     suspend fun setUserBpm(
         id: String,
         bpm: Int?,
+        deviation: Double?,
     )
 
     @Upsert

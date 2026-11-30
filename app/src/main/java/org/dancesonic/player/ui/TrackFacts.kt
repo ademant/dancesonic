@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.dancesonic.player.data.TrackDetail
 import org.dancesonic.player.playback.PlayerController
+import org.dancesonic.player.playback.TempoEstimate
 
 /** A track length as `m:ss`, or `h:mm:ss` from an hour. */
 internal fun formatLength(seconds: Int): String {
@@ -46,7 +47,7 @@ internal fun formatLength(seconds: Int): String {
 
 /** What saving or clearing a tapped tempo does. Null when the tap area must not be shown. */
 internal data class TapBpmActions(
-    val onSet: (Int) -> Unit,
+    val onSet: (TempoEstimate) -> Unit,
     val onClear: () -> Unit,
 )
 
@@ -76,6 +77,7 @@ internal fun TrackHeader(
                 TapBpmArea(
                     trackId = track.id,
                     savedBpm = detail.userBpm,
+                    savedDeviation = detail.userBpmDeviation,
                     onSet = actions.onSet,
                     onClear = actions.onClear,
                     message = bpmMessage,
@@ -219,16 +221,25 @@ internal fun NowPlayingSheet(
                             coverSize = SHEET_COVER,
                             tapBpm =
                                 TapBpmActions(
-                                    onSet = { bpm ->
-                                        playbackVm.applyTappedBpm(bpm)
-                                        libraryVm.setPersonalBpm(current.track.id, bpm)
+                                    onSet = { estimate ->
+                                        playbackVm.applyTappedBpm(estimate.bpm)
+                                        libraryVm.setPersonalBpm(current.track.id, estimate)
                                     },
                                     onClear = { libraryVm.clearPersonalBpm(current.track.id) },
                                 ),
                         )
                         TrackFacts(current)
                         TrackEntries(current, libraryVm)
-                        SeekBar(player, libraryVm.nowPlayingWaveform)
+                        SeekBar(
+                            playback = player.progress,
+                            onSeek = player::seekTo,
+                            waveform = libraryVm.nowPlayingWaveform,
+                            preludeSeconds = libraryVm.nowPlayingPreludeSeconds,
+                            preludeMessage = libraryVm.preludeMessage,
+                            trackId = current.track.id,
+                            onSetPrelude = libraryVm::setPrelude,
+                            onClearPreludeMessage = libraryVm::clearPreludeMessage,
+                        )
                         TransportRow(player)
                         // The same tempo control as the player bar, so the tempo is at hand while the track is open.
                         TempoRow(playbackVm, playback.trackBpm)

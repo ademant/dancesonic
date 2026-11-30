@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.dancesonic.player.data.db.DanceSonicDatabase
 import org.dancesonic.player.playback.PlaybackMath
+import org.dancesonic.player.playback.TempoEstimate
 import org.dancesonic.player.subsonic.ServerSettings
 import org.dancesonic.player.subsonic.SubsonicException
 import org.dancesonic.player.subsonic.UserBpmReporter
@@ -36,11 +37,14 @@ class UserBpmEditor(
     /** The outcome of the last change, for the detail view. Null when there is nothing to say. */
     val message: StateFlow<String?> = _message.asStateFlow()
 
-    /** Stores [bpm], limited to the range the player bar offers. */
+    /** Stores [estimate] and its tap spread; the BPM is limited to the range the player bar offers. */
     fun set(
         trackId: String,
-        bpm: Int,
-    ) = write(trackId, bpm.coerceIn(PlaybackMath.MIN_TARGET_BPM, PlaybackMath.MAX_TARGET_BPM))
+        estimate: TempoEstimate,
+    ) = write(
+        trackId,
+        estimate.copy(bpm = estimate.bpm.coerceIn(PlaybackMath.MIN_TARGET_BPM, PlaybackMath.MAX_TARGET_BPM)),
+    )
 
     /** Removes the listener's tempo, so the library's own tempo is used again. */
     fun clear(trackId: String) = write(trackId, null)
@@ -51,10 +55,12 @@ class UserBpmEditor(
 
     private fun write(
         trackId: String,
-        bpm: Int?,
+        estimate: TempoEstimate?,
     ) {
         scope.launch {
-            withContext(io) { database.trackDao().setUserBpm(trackId, bpm) }
+            withContext(io) {
+                database.trackDao().setUserBpm(trackId, estimate?.bpm, estimate?.deviationBpm)
+            }
             val settings = currentServer()
             if (settings == null) {
                 _message.value = USER_BPM_LOCAL_ONLY
@@ -62,8 +68,8 @@ class UserBpmEditor(
             }
             _message.value =
                 try {
-                    withContext(io) { reporterFor(settings).set(trackId, bpm) }
-                    bpm?.let(::userBpmSaved) ?: USER_BPM_CLEARED
+                    withContext(io) { reporterFor(settings).set(trackId, estimate?.bpm) }
+                    estimate?.let { userBpmSaved(it.bpm) } ?: USER_BPM_CLEARED
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: SubsonicException) {
