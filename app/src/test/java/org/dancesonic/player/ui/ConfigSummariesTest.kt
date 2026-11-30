@@ -59,6 +59,10 @@ class ConfigSummariesTest {
             "Tempo 120 BPM, ReplayGain on",
             playbackSummary(PlaybackSettings(replayGain = true, tempoMode = TempoMode.Bpm, targetBpm = 120)),
         )
+        assertEquals(
+            "Tempo 1.00x, ReplayGain off, rhythm tapping on",
+            playbackSummary(PlaybackSettings(showRhythmTaps = true)),
+        )
     }
 
     @Test

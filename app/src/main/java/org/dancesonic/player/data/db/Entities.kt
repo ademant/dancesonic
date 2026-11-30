@@ -115,6 +115,8 @@ data class DanceLookupEntity(
     /** The meter of the recording, such as `8/4`, and its sub-meter, such as `3+3+2`. Both null when none is set. */
     val meter: String? = null,
     val subMeter: String? = null,
+    /** The revision of the recording's rhythm tap sessions when last looked up, null when unknown (#174). */
+    val rhythmTapsVersion: String? = null,
 )
 
 /**
@@ -172,6 +174,9 @@ object EditKind {
 
     /** The meter set to [EditEntity.path], with [EditEntity.meterParent] above it when it is a sub-meter. */
     const val METER = "meter"
+
+    /** A rhythm tap session to add, as the JSON in [EditEntity.payload] (#174). */
+    const val RHYTHM_SESSION = "rhythm_session"
 }
 
 /** The states in [EditEntity.status]. */
@@ -210,6 +215,8 @@ data class EditEntity(
     val status: String = EditStatus.QUEUED,
     val queuedAt: Long,
     val lastError: String? = null,
+    /** For a rhythm tap session: the JSON body to send (see `DanceBrainzRhythmClient.encodeSession`). */
+    val payload: String? = null,
 )
 
 @Entity(tableName = "playlist")

@@ -12,6 +12,8 @@ data class RecordingDance(
     val subMeter: String? = null,
     /** Version of the chapters; a chapter write sends it back as `If-Match`. Null when the server has no chapters. */
     val chaptersVersion: String? = null,
+    /** Revision of the recording's rhythm tap sessions; when it changes, the session list is read again (#174). */
+    val rhythmTapsVersion: String? = null,
 )
 
 /**

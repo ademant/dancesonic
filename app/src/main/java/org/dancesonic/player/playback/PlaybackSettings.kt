@@ -29,6 +29,11 @@ data class PlaybackSettings(
      * at its own tempo (1x, or its own BPM), and the bar shows those values.
      */
     val keepTempoForNextTrack: Boolean = true,
+    /**
+     * Whether the player shows the field for tapping a tune's rhythm to DanceBrainz (#174). Off by default: it is for
+     * contributors.
+     */
+    val showRhythmTaps: Boolean = false,
 )
 
 /** Rules for the speed and volume of one track. Pure, so they are tested without Android. */
@@ -114,6 +119,7 @@ class PlaybackSettingsStore(
                     (prefs[TARGET_BPM] ?: PlaybackMath.DEFAULT_TARGET_BPM)
                         .coerceIn(PlaybackMath.MIN_TARGET_BPM, PlaybackMath.MAX_TARGET_BPM),
                 keepTempoForNextTrack = prefs[KEEP_TEMPO] ?: true,
+                showRhythmTaps = prefs[SHOW_RHYTHM_TAPS] ?: false,
             )
         }
 
@@ -124,6 +130,7 @@ class PlaybackSettingsStore(
             prefs[MULTIPLIER] = settings.multiplier
             prefs[TARGET_BPM] = settings.targetBpm
             prefs[KEEP_TEMPO] = settings.keepTempoForNextTrack
+            prefs[SHOW_RHYTHM_TAPS] = settings.showRhythmTaps
         }
     }
 
@@ -142,5 +149,6 @@ class PlaybackSettingsStore(
         val MULTIPLIER = floatPreferencesKey("playback_multiplier")
         val TARGET_BPM = intPreferencesKey("playback_target_bpm")
         val KEEP_TEMPO = booleanPreferencesKey("playback_keep_tempo")
+        val SHOW_RHYTHM_TAPS = booleanPreferencesKey("player_show_rhythm_taps")
     }
 }

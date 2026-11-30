@@ -198,10 +198,12 @@ internal fun NowPlayingSheet(
     libraryVm: LibraryViewModel,
     player: PlayerController,
     playbackVm: PlaybackSettingsViewModel,
+    rhythmVm: RhythmTapViewModel,
     onDismiss: () -> Unit,
 ) {
     val detail by libraryVm.nowPlaying.collectAsStateWithLifecycle()
     val playback by player.state.collectAsStateWithLifecycle()
+    val settings by playbackVm.settings.collectAsStateWithLifecycle()
     val queue by player.queue.collectAsStateWithLifecycle()
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -245,6 +247,16 @@ internal fun NowPlayingSheet(
                         // The same tempo control as the player bar, so the tempo is at hand while the track is open.
                         TempoRow(playbackVm, playback.trackBpm)
                         current.track.mbid?.let { ChapterPanel(it, player, libraryVm) }
+                        val mbid = current.track.mbid
+                        if (settings.showRhythmTaps && mbid != null) {
+                            RhythmTapPanel(
+                                mbid = mbid,
+                                title = current.track.title,
+                                playing = playback.isPlaying && playback.nowPlayingId == current.track.id,
+                                positionNow = player::positionNowMs,
+                                vm = rhythmVm,
+                            )
+                        }
                     }
                     HorizontalDivider()
                 }

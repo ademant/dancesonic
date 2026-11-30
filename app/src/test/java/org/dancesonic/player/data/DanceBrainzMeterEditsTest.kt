@@ -7,6 +7,7 @@ import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.dancesonic.player.dance.DanceBrainzRatingsClient
+import org.dancesonic.player.dance.DanceBrainzRhythmClient
 import org.dancesonic.player.dance.DanceBrainzTagsClient
 import org.dancesonic.player.data.db.DanceLookupEntity
 import org.dancesonic.player.data.db.DanceSonicDatabase
@@ -63,6 +64,7 @@ class DanceBrainzMeterEditsTest {
                 DanceBrainzClients(
                     DanceBrainzRatingsClient(it, server.plain),
                     DanceBrainzTagsClient(it, server.plain),
+                    DanceBrainzRhythmClient(it, server.plain),
                 )
             },
             clock = { now },

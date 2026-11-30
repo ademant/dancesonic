@@ -803,6 +803,7 @@ class LibraryRepository(
                             mbid,
                             checkedAt = now,
                             chaptersVersion = answer?.chaptersVersion,
+                            rhythmTapsVersion = answer?.rhythmTapsVersion,
                             meter = answer?.meter,
                             subMeter = answer?.subMeter,
                         ),
