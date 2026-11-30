@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import org.dancesonic.player.data.db.MIGRATION_10_11
 import org.dancesonic.player.data.db.MIGRATION_16_17
 import org.dancesonic.player.data.db.MIGRATION_17_18
+import org.dancesonic.player.data.db.MIGRATION_18_19
 import org.dancesonic.player.data.db.MIGRATION_1_2
 import org.dancesonic.player.data.db.MIGRATION_2_3
 import org.dancesonic.player.data.db.MIGRATION_3_4
@@ -357,6 +358,56 @@ class DanceSonicMigrationTest {
             db.query("SELECT COUNT(*) FROM prelude").use { cursor ->
                 assertTrue(cursor.moveToFirst())
                 assertEquals(0, cursor.getInt(0))
+            }
+        }
+    }
+
+    @Test
+    fun `migration 18 to 19 keeps saved tempos and adds an empty bar shape`() {
+        val config =
+            SupportSQLiteOpenHelper.Configuration
+                .builder(ApplicationProvider.getApplicationContext())
+                .name(null)
+                .callback(
+                    object : SupportSQLiteOpenHelper.Callback(1) {
+                        override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) = Unit
+
+                        override fun onUpgrade(
+                            db: androidx.sqlite.db.SupportSQLiteDatabase,
+                            oldVersion: Int,
+                            newVersion: Int,
+                        ) = Unit
+                    },
+                ).build()
+        val helper = FrameworkSQLiteOpenHelperFactory().create(config)
+        helper.use {
+            val db = it.writableDatabase
+            db.execSQL(
+                "CREATE TABLE `track` (`id` TEXT NOT NULL, `bpm` INTEGER, `userBpm` INTEGER, " +
+                    "`userBpmDeviation` REAL, PRIMARY KEY(`id`))",
+            )
+            db.execSQL("INSERT INTO track (id, bpm, userBpm, userBpmDeviation) VALUES ('s-1', 118, 132, 2.5)")
+
+            MIGRATION_18_19.migrate(db)
+
+            db
+                .query(
+                    "SELECT userBpm, userBpmDeviation, userBeatsPerBar, userTappedBeats, userBeatPositions, " +
+                        "userBeatPositionDeviations FROM track WHERE id = 's-1'",
+                ).use { cursor ->
+                    assertTrue(cursor.moveToFirst())
+                    assertEquals(132, cursor.getInt(0))
+                    assertEquals(2.5, cursor.getDouble(1), 0.001)
+                    (2..5).forEach { column -> assertTrue(cursor.isNull(column)) }
+                }
+            db.execSQL(
+                "UPDATE track SET userBeatsPerBar = 3, userTappedBeats = '1,3', userBeatPositions = '0.62', " +
+                    "userBeatPositionDeviations = '0.02' WHERE id = 's-1'",
+            )
+            db.query("SELECT userBeatsPerBar, userTappedBeats FROM track WHERE id = 's-1'").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(3, cursor.getInt(0))
+                assertEquals("1,3", cursor.getString(1))
             }
         }
     }

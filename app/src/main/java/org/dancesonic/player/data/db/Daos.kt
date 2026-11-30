@@ -10,6 +10,7 @@ import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
+import org.dancesonic.player.playback.BarShape
 
 @Dao
 interface ArtistDao {
@@ -146,10 +147,28 @@ interface TrackDao {
         deviation: Double?,
     )
 
+    /** Sets where the tapped beats fell in the bar (#170), or clears it with nulls. Written with [setUserBpm]. */
+    @Query(
+        """
+        UPDATE track SET userBeatsPerBar = :beatsPerBar, userTappedBeats = :tapped,
+            userBeatPositions = :positions, userBeatPositionDeviations = :positionDeviations
+        WHERE id = :id
+        """,
+    )
+    suspend fun setUserBarShape(
+        id: String,
+        beatsPerBar: Int?,
+        tapped: String?,
+        positions: String?,
+        positionDeviations: String?,
+    )
+
     /** Personal tempos tapped on this phone, for the one-time upload to the account. */
     @Query(
         """
-        SELECT id, userBpm AS bpm, userBpmDeviation AS deviationBpm
+        SELECT id, userBpm AS bpm, userBpmDeviation AS deviationBpm, userBeatsPerBar AS beatsPerBar,
+            userTappedBeats AS tappedBeats, userBeatPositions AS beatPositions,
+            userBeatPositionDeviations AS beatPositionDeviations
         FROM track WHERE userBpm IS NOT NULL
         ORDER BY id
         """,
@@ -196,7 +215,14 @@ data class StoredUserBpm(
     val id: String,
     val bpm: Int,
     val deviationBpm: Double?,
-)
+    val beatsPerBar: Int? = null,
+    val tappedBeats: String? = null,
+    val beatPositions: String? = null,
+    val beatPositionDeviations: String? = null,
+) {
+    /** Where the tapped beats fell in the bar, or null when every beat was tapped. */
+    fun barShape(): BarShape? = BarShape.decode(beatsPerBar, tappedBeats, beatPositions, beatPositionDeviations)
+}
 
 /** Stored song count and summed song duration (seconds) of one album. */
 data class AlbumSongTotals(

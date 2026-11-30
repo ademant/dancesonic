@@ -78,6 +78,7 @@ internal fun TrackHeader(
                     trackId = track.id,
                     savedBpm = detail.userBpm,
                     savedDeviation = detail.userBpmDeviation,
+                    savedShape = detail.userBarShape,
                     onSet = actions.onSet,
                     onClear = actions.onClear,
                     message = bpmMessage,

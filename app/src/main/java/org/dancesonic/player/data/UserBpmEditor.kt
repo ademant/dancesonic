@@ -1,5 +1,6 @@
 package org.dancesonic.player.data
 
+import androidx.room.withTransaction
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -21,10 +22,13 @@ internal const val USER_BPM_CLEARED = "Personal tempo removed"
 
 internal fun userBpmSaved(bpm: Int): String = "Personal tempo $bpm BPM saved"
 
+/** The tempo reached the account, but the server cannot store where the tapped beats fell in the bar. */
+internal fun userBpmSavedShapeLocal(bpm: Int): String = "${userBpmSaved(bpm)}; bar shape kept on this phone"
+
 /**
- * Writes the listener's own tempo and tap spread. The phone is updated first, so playback and the Library change at
- * once; the same values are then sent to folksonic, where they stay with the account rather than with the song's
- * library tempo.
+ * Writes the listener's own tempo, tap spread and bar shape. The phone is updated first, so playback and the Library
+ * change at once; the same values are then sent to folksonic, where they stay with the account rather than with the
+ * song's library tempo. The bar shape is sent only when [sendsBarShape] says the server can store it.
  */
 class UserBpmEditor(
     private val database: DanceSonicDatabase,
@@ -32,6 +36,7 @@ class UserBpmEditor(
     private val reporterFor: (ServerSettings) -> UserBpmReporter,
     private val scope: CoroutineScope,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val sendsBarShape: suspend (ServerSettings) -> Boolean = { false },
 ) {
     private val _message = MutableStateFlow<String?>(null)
 
@@ -60,7 +65,18 @@ class UserBpmEditor(
     ) {
         scope.launch {
             withContext(io) {
-                database.trackDao().setUserBpm(trackId, estimate?.bpm, estimate?.deviationBpm)
+                val shape = estimate?.barShape
+                database.withTransaction {
+                    val dao = database.trackDao()
+                    dao.setUserBpm(trackId, estimate?.bpm, estimate?.deviationBpm)
+                    dao.setUserBarShape(
+                        trackId,
+                        shape?.pattern?.beatsPerBar,
+                        shape?.tappedText(),
+                        shape?.positionsText(),
+                        shape?.positionDeviationsText(),
+                    )
+                }
             }
             val settings = currentServer()
             if (settings == null) {
@@ -69,10 +85,18 @@ class UserBpmEditor(
             }
             _message.value =
                 try {
-                    withContext(io) {
-                        reporterFor(settings).set(trackId, estimate?.bpm, estimate?.deviationBpm)
+                    val shapeSent =
+                        withContext(io) {
+                            val sendShape = sendsBarShape(settings)
+                            val shape = estimate?.barShape?.takeIf { sendShape }
+                            reporterFor(settings).set(trackId, estimate?.bpm, estimate?.deviationBpm, shape)
+                            sendShape
+                        }
+                    when {
+                        estimate == null -> USER_BPM_CLEARED
+                        estimate.barShape != null && !shapeSent -> userBpmSavedShapeLocal(estimate.bpm)
+                        else -> userBpmSaved(estimate.bpm)
                     }
-                    estimate?.let { userBpmSaved(it.bpm) } ?: USER_BPM_CLEARED
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: SubsonicException) {

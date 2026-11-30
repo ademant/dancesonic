@@ -1,6 +1,8 @@
 package org.dancesonic.player.subsonic
 
 import kotlinx.coroutines.runBlocking
+import org.dancesonic.player.playback.BarShape
+import org.dancesonic.player.playback.TapPattern
 import org.dancesonic.player.testsupport.TestSubsonicServer
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -79,6 +81,45 @@ class UserBpmReporterTest {
         assertEquals(70, error.code)
         assertEquals("Song not found", error.message)
     }
+
+    @Test
+    fun `a bar shape is sent as folksonic's pattern parameters`() =
+        runBlocking<Unit> {
+            server.enqueueJson(OK)
+            val shape = BarShape(TapPattern.ONE_AND_THREE_IN_THREE, listOf(0.62), listOf(0.02))
+            UserBpmReporter(server.settings, server.http).set("s-1", 120, 1.5, shape)
+
+            val url = server.server.takeRequest().url
+            assertEquals("120", url.queryParameter("bpm"))
+            assertEquals("3", url.queryParameter("beatsPerBar"))
+            assertEquals("1,3", url.queryParameter("tapped"))
+            assertEquals("0.62", url.queryParameter("positions"))
+            assertEquals("0.02", url.queryParameter("positionDeviations"))
+        }
+
+    @Test
+    fun `without a bar shape no pattern parameter is sent`() =
+        runBlocking<Unit> {
+            server.enqueueJson(OK)
+            UserBpmReporter(server.settings, server.http).set("s-1", 120, 1.5)
+
+            val url = server.server.takeRequest().url
+            listOf("beatsPerBar", "tapped", "positions", "positionDeviations").forEach {
+                assertNull(it, url.queryParameter(it))
+            }
+        }
+
+    @Test
+    fun `clearing the tempo sends no bar shape`() =
+        runBlocking<Unit> {
+            server.enqueueJson(OK)
+            val shape = BarShape(TapPattern.ONE_AND_THREE_IN_THREE, listOf(0.62), listOf(0.02))
+            UserBpmReporter(server.settings, server.http).set("s-1", null, null, shape)
+
+            val url = server.server.takeRequest().url
+            assertEquals("0", url.queryParameter("bpm"))
+            assertNull(url.queryParameter("tapped"))
+        }
 
     private companion object {
         const val OK = """{"subsonic-response":{"status":"ok"}}"""

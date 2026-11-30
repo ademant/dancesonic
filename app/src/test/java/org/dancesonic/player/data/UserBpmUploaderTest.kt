@@ -9,6 +9,8 @@ import org.dancesonic.player.data.db.AlbumEntity
 import org.dancesonic.player.data.db.ArtistEntity
 import org.dancesonic.player.data.db.DanceSonicDatabase
 import org.dancesonic.player.data.db.TrackEntity
+import org.dancesonic.player.playback.BarShape
+import org.dancesonic.player.playback.TapPattern
 import org.dancesonic.player.subsonic.UserBpmReporter
 import org.dancesonic.player.testsupport.TestSubsonicServer
 import org.junit.After
@@ -110,6 +112,69 @@ class UserBpmUploaderTest {
         }
 
     @Test
+    fun `a bar shape is added to the same tempo on the account when the server can keep it`() =
+        runTest {
+            seed("s-1", 120, 1.5, POLSKA)
+            server.advertised = server.advertised + UserBpmReporter.PATTERN_EXTENSION
+            server.enqueueJson(song("s-1", userBpm = 120, deviation = 1.5))
+            server.enqueueJson(OK)
+
+            val result = uploader().upload(server.settings)
+
+            assertEquals(UserBpmUploadResult(sent = 1, skipped = 0, failed = 0), result)
+            val written = takeNonExtensionRequests(2).last().url
+            assertEquals("120", written.queryParameter("bpm"))
+            assertEquals("1.5", written.queryParameter("deviation"))
+            assertEquals("1,3", written.queryParameter("tapped"))
+            assertEquals("0.62", written.queryParameter("positions"))
+        }
+
+    @Test
+    fun `a bar shape already on the account is left alone`() =
+        runTest {
+            seed("s-1", 120, 1.5, POLSKA)
+            server.advertised = server.advertised + UserBpmReporter.PATTERN_EXTENSION
+            server.enqueueJson(song("s-1", userBpm = 120, deviation = 1.5, pattern = POLSKA_JSON))
+
+            val result = uploader().upload(server.settings)
+
+            assertEquals(UserBpmUploadResult(sent = 0, skipped = 1, failed = 0), result)
+        }
+
+    @Test
+    fun `without the extension a bar shape alone is no reason to send`() =
+        runTest {
+            seed("s-1", 120, 1.5, POLSKA)
+            server.enqueueJson(song("s-1", userBpm = 120, deviation = 1.5))
+
+            val result = uploader().upload(server.settings)
+
+            assertEquals(UserBpmUploadResult(sent = 0, skipped = 1, failed = 0), result)
+        }
+
+    @Test
+    fun `adding a spread keeps the bar shape already on the account`() =
+        runTest {
+            seed("s-1", 120, 1.5)
+            server.advertised = server.advertised + UserBpmReporter.PATTERN_EXTENSION
+            server.enqueueJson(song("s-1", userBpm = 120, pattern = POLSKA_JSON))
+            server.enqueueJson(OK)
+
+            uploader().upload(server.settings)
+
+            val written = takeNonExtensionRequests(2).last().url
+            assertEquals("1.5", written.queryParameter("deviation"))
+            assertEquals("1,3", written.queryParameter("tapped"))
+        }
+
+    /** The next [count] requests other than the extension check, which a client makes once. */
+    private fun takeNonExtensionRequests(count: Int): List<mockwebserver3.RecordedRequest> =
+        generateSequence { server.server.takeRequest() }
+            .filterNot { it.url.encodedPath.endsWith("getOpenSubsonicExtensions.view") }
+            .take(count)
+            .toList()
+
+    @Test
     fun `one failed song does not stop the others`() =
         runTest {
             seed("s-1", 124, 3.25)
@@ -151,6 +216,7 @@ class UserBpmUploaderTest {
         id: String,
         bpm: Int,
         deviation: Double? = null,
+        shape: BarShape? = null,
     ) {
         db.artistDao().upsertAll(listOf(ArtistEntity("ar-1", "Ada", syncedAt = 1L)))
         db.albumDao().upsertAll(listOf(AlbumEntity("al-1", "ar-1", "Night", 1999, syncedAt = 1L)))
@@ -170,6 +236,15 @@ class UserBpmUploaderTest {
             ),
         )
         if (deviation != null) db.trackDao().setUserBpm(id, bpm, deviation)
+        if (shape != null) {
+            db.trackDao().setUserBarShape(
+                id,
+                shape.pattern.beatsPerBar,
+                shape.tappedText(),
+                shape.positionsText(),
+                shape.positionDeviationsText(),
+            )
+        }
     }
 
     private companion object {
@@ -177,16 +252,22 @@ class UserBpmUploaderTest {
         const val FAILED =
             """{"subsonic-response":{"status":"failed","error":{"code":70,"message":"not found"}}}"""
 
+        val POLSKA = BarShape(TapPattern.ONE_AND_THREE_IN_THREE, listOf(0.62), listOf(0.02))
+        const val POLSKA_JSON =
+            """{"beatsPerBar":3,"tapped":[1,3],"positions":[0.62],"positionDeviations":[0.02]}"""
+
         fun song(
             id: String,
             userBpm: Int? = null,
             deviation: Double? = null,
+            pattern: String? = null,
         ): String {
             val fields =
                 listOfNotNull(
                     "\"id\":\"$id\"",
                     userBpm?.let { "\"userBpm\":$it" },
                     deviation?.let { "\"userBpmDeviation\":$it" },
+                    pattern?.let { "\"userBpmPattern\":$it" },
                 )
             return """{"subsonic-response":{"status":"ok","song":{${fields.joinToString(",")}}}}"""
         }

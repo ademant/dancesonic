@@ -271,3 +271,20 @@ val MIGRATION_17_18 =
 
 private const val FROM_17 = 17
 private const val TO_18 = 18
+
+/**
+ * Adds where the listener's tapped beats fall in the bar (#170), stored with the personal tempo. Existing personal
+ * tempos were tapped on every beat and keep no bar shape.
+ */
+val MIGRATION_18_19 =
+    object : Migration(FROM_18, TO_19) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `track` ADD COLUMN `userBeatsPerBar` INTEGER")
+            db.execSQL("ALTER TABLE `track` ADD COLUMN `userTappedBeats` TEXT")
+            db.execSQL("ALTER TABLE `track` ADD COLUMN `userBeatPositions` TEXT")
+            db.execSQL("ALTER TABLE `track` ADD COLUMN `userBeatPositionDeviations` TEXT")
+        }
+    }
+
+private const val FROM_18 = 18
+private const val TO_19 = 19
