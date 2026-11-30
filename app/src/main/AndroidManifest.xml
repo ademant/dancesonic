@@ -37,9 +37,11 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.DanceSonic">
 
+        <!-- fullUser includes 180° portrait while still respecting the device rotation lock (#159). -->
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:screenOrientation="fullUser">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
