@@ -10,6 +10,7 @@ import okhttp3.HttpUrl
 import org.dancesonic.player.dance.DanceBrainzCredential
 import org.dancesonic.player.dance.DanceBrainzException
 import org.dancesonic.player.dance.DanceBrainzRatingsClient
+import org.dancesonic.player.dance.DanceBrainzRhythmClient
 import org.dancesonic.player.dance.DanceBrainzTagsClient
 import org.dancesonic.player.dance.DanceBrainzTokenStore
 import org.dancesonic.player.dance.DanceSuggestion
@@ -47,10 +48,11 @@ data class MeterView(
     val error: String?,
 )
 
-/** The two DanceBrainz clients the edits use, for one server. */
+/** The DanceBrainz clients the edits use, for one server. */
 data class DanceBrainzClients(
     val ratings: DanceBrainzRatingsClient,
     val tags: DanceBrainzTagsClient,
+    val rhythm: DanceBrainzRhythmClient,
 )
 
 /**
@@ -63,7 +65,7 @@ class DanceBrainzEdits(
     private val tokens: DanceBrainzTokenStore,
     private val baseUrl: () -> HttpUrl,
     private val newClients: (HttpUrl) -> DanceBrainzClients = {
-        DanceBrainzClients(DanceBrainzRatingsClient(it), DanceBrainzTagsClient(it))
+        DanceBrainzClients(DanceBrainzRatingsClient(it), DanceBrainzTagsClient(it), DanceBrainzRhythmClient(it))
     },
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
@@ -272,7 +274,38 @@ private class EditSender(
             EditKind.DANCE_ADD -> sendAdd(edit)
             EditKind.DANCE_REMOVE -> sendRemove(edit)
             EditKind.METER -> sendMeter(edit)
+            EditKind.RHYTHM_SESSION -> sendRhythm(edit)
         }
+    }
+
+    /**
+     * Adds a rhythm tap session. A refusal of its content (a 4xx answer other than a sign-in problem) is final:
+     * sending the same taps again would be refused again, so it is marked as a conflict with the reason and not
+     * resent. Without an answer it stays queued for the next try.
+     */
+    private suspend fun sendRhythm(edit: EditEntity) {
+        val segments = edit.payload?.let(DanceBrainzRhythmClient::decodeSession)
+        if (segments == null) {
+            refuse(edit, RHYTHM_UNREADABLE)
+            return
+        }
+        val result =
+            try {
+                clients.rhythm.add(edit.mbid, segments, credential)
+            } catch (e: DanceBrainzException) {
+                if (e.httpCode !in FINAL_REFUSALS) throw e
+                refuse(edit, e.message ?: RHYTHM_REFUSED)
+                return
+            }
+        settle(edit, held = result.pending)
+    }
+
+    private suspend fun refuse(
+        edit: EditEntity,
+        reason: String,
+    ) {
+        queue.markStatus(edit.id, EditStatus.CONFLICT)
+        queue.recordError(edit.id, reason)
     }
 
     /**
@@ -359,6 +392,10 @@ private class EditSender(
     }
 
     private companion object {
+        /** Answers that refuse the body itself: bad JSON, unknown recording, too large, encoding, invalid taps. */
+        val FINAL_REFUSALS = setOf(400, 404, 413, 415, 422)
+        const val RHYTHM_UNREADABLE = "These rhythm taps could not be read back on this phone. Dismiss them."
+        const val RHYTHM_REFUSED = "DanceBrainz refused these rhythm taps."
         const val NAME_SEPARATOR = "\n"
         const val METER_GONE = "DanceBrainz no longer has this meter. Dismiss this and choose the meter again."
         const val CONFLICT =

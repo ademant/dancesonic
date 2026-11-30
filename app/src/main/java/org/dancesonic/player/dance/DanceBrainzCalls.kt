@@ -24,7 +24,7 @@ internal suspend fun <T> danceBrainzCall(block: suspend () -> T): T =
 
 /**
  * The message for a DanceBrainz refusal code the app understands, or null for any other code. This covers this
- * phone's sign-in (#69) and the reasons a prelude can be refused (#160).
+ * phone's sign-in (#69) and the reasons a prelude can be refused (#160), and why rhythm taps can be refused (#174).
  */
 internal fun refusalMessage(code: String?): String? =
     when (code) {
@@ -36,6 +36,20 @@ internal fun refusalMessage(code: String?): String? =
         "invalid_prelude" -> "A prelude must be a whole number of seconds from 1 to 600."
         "prelude_too_long" -> "The prelude must be shorter than the recording."
         "invalid_mbid" -> "DanceBrainz does not know this recording."
+        else -> rhythmRefusalMessage(code)
+    }
+
+/** The message for a refusal of rhythm taps (#174), or null for any other code. */
+private fun rhythmRefusalMessage(code: String?): String? =
+    when (code) {
+        "segments_unordered" -> "The rhythm changes of these taps overlap or are out of order."
+        "tap_outside_segment" -> "A tap lies outside its rhythm part."
+        "taps_unordered" -> "The taps are out of order."
+        "tap_past_end" -> "A tap lies past the end of the recording."
+        "too_many_taps" -> "These are more taps than DanceBrainz takes in one session."
+        "pattern_invalid" -> "DanceBrainz does not know this rhythm pattern, or cannot read it."
+        "unsupported_content_encoding", "bad_content_encoding" ->
+            "This DanceBrainz server does not take compressed uploads."
         else -> null
     }
 

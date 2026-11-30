@@ -27,6 +27,9 @@ class PlaybackSettingsViewModel(
 
     fun setTargetBpm(bpm: Int) = update { it.copy(targetBpm = bpm) }
 
+    /** Shows or hides the rhythm tap field in the player. Playback itself is not affected. */
+    fun setShowRhythmTaps(show: Boolean) = update(applyToPlayback = false) { it.copy(showRhythmTaps = show) }
+
     /**
      * Uses [bpm] as the playback target and switches to BPM mode without retiming the track now playing. A tap is a
      * measurement of the beat the listener hears, not a request to change the current speed.

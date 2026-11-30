@@ -264,7 +264,7 @@ internal fun ConfigSection(
     }
 }
 
-/** ReplayGain and the tempo control. Each choice is saved and applied to the player at once. */
+/** ReplayGain, the tempo control and the rhythm tap field. Each choice is saved and applied to the player at once. */
 @Composable
 private fun PlaybackSection(playbackVm: PlaybackSettingsViewModel) {
     val settings by playbackVm.settings.collectAsStateWithLifecycle()
@@ -301,6 +301,18 @@ private fun PlaybackSection(playbackVm: PlaybackSettingsViewModel) {
             } else {
                 "The player bar sets a multiplier. Every track plays at that speed."
             },
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Row(
+            Modifier.fillMaxWidth().clickable { playbackVm.setShowRhythmTaps(!settings.showRhythmTaps) },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(checked = settings.showRhythmTaps, onCheckedChange = null)
+            Text("Show the rhythm tap field in the player")
+        }
+        Text(
+            "Tap a tune's rhythm, such as m123 for a mazurka, and share it on DanceBrainz. " +
+                "Needs a DanceBrainz sign-in.",
             style = MaterialTheme.typography.bodySmall,
         )
     }

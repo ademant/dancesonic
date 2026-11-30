@@ -279,7 +279,8 @@ private fun DanceDialog(
     var query by rememberSaveable { mutableStateOf("") }
     var chosen by remember { mutableStateOf<DanceSuggestion?>(null) }
     var qualifier by rememberSaveable { mutableStateOf(QUALIFIERS.last()) }
-    val danceChanges = queue.filter { it.mbid == mbid && it.kind != EditKind.SHOES && it.kind != EditKind.METER }
+    val danceChanges =
+        queue.filter { it.mbid == mbid && (it.kind == EditKind.DANCE_ADD || it.kind == EditKind.DANCE_REMOVE) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -374,6 +375,7 @@ internal fun changeLine(change: EditEntity): String =
         EditKind.DANCE_REMOVE -> "Remove ${change.danceName.orEmpty()}"
         EditKind.SHOES -> change.value?.let { "Shoes rating $it" } ?: "Clear shoes rating"
         EditKind.METER -> "Meter ${meterChangeLabel(change)}"
+        EditKind.RHYTHM_SESSION -> "Rhythm taps"
         else -> "Change"
     }
 

@@ -39,6 +39,7 @@ import org.dancesonic.player.data.LibraryRepository
 import org.dancesonic.player.data.LogcatSyncTimings
 import org.dancesonic.player.data.PlaylistRepository
 import org.dancesonic.player.data.PreludeEdits
+import org.dancesonic.player.data.RhythmTaps
 import org.dancesonic.player.data.Scrobbles
 import org.dancesonic.player.data.SyncStateStore
 import org.dancesonic.player.data.SyncTimings
@@ -272,6 +273,9 @@ class AppContainer(
     /** DanceBrainz changes made on this phone (shoes ratings, dance tags) and the queue of those not yet sent. */
     val edits =
         DanceBrainzEdits(database, danceBrainzTokens, { currentDanceBrainzUrl })
+
+    /** Rhythm patterns and tap sessions on DanceBrainz (#174). Saved sessions go out through [edits]' queue. */
+    val rhythmTaps = RhythmTaps(database, danceBrainzTokens, { currentDanceBrainzUrl }, flush = { edits.flush() })
 
     /** Chapter marks changed on DanceBrainz. Sent at once; a failed send is shown, not queued. */
     val chapters = ChapterEdits(database, danceBrainzTokens, { currentDanceBrainzUrl })

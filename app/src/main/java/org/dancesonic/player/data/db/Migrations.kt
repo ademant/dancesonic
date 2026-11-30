@@ -288,3 +288,34 @@ val MIGRATION_18_19 =
 
 private const val FROM_18 = 18
 private const val TO_19 = 19
+
+/**
+ * Adds rhythm tapping (#174): the patterns of the DanceBrainz server, the tap session lists read per recording, the
+ * lookup's revision of those sessions, and a payload column so a tap session can wait in the edit queue. Existing
+ * queued changes keep a null payload; the new tables start empty and fill on the next read.
+ */
+val MIGRATION_19_20 =
+    object : Migration(FROM_19, TO_20) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `edit_queue` ADD COLUMN `payload` TEXT")
+            db.execSQL("ALTER TABLE `dance_lookup` ADD COLUMN `rhythmTapsVersion` TEXT")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `rhythm_pattern` (`tagId` INTEGER NOT NULL, `name` TEXT NOT NULL, " +
+                    "`taps` TEXT NOT NULL, `lastUsedAt` INTEGER, PRIMARY KEY(`tagId`))",
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `rhythm_session_list` (`mbid` TEXT NOT NULL, `version` TEXT, " +
+                    "`etag` TEXT, `fetchedAt` INTEGER NOT NULL, PRIMARY KEY(`mbid`))",
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `rhythm_session` (`id` TEXT NOT NULL, `mbid` TEXT NOT NULL, " +
+                    "`mine` INTEGER NOT NULL, `createdAt` INTEGER, `tagIds` TEXT NOT NULL, " +
+                    "`tapCount` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`mbid`) " +
+                    "REFERENCES `rhythm_session_list`(`mbid`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_rhythm_session_mbid` ON `rhythm_session` (`mbid`)")
+        }
+    }
+
+private const val FROM_19 = 19
+private const val TO_20 = 20

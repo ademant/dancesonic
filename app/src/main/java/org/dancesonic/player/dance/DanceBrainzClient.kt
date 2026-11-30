@@ -63,6 +63,7 @@ class DanceBrainzClient internal constructor(
                     danceTypes = recording.tags.filter { it.type == DANCE_TAG_TYPE }.map { it.name },
                     chapters = recording.chapters.map { it.toDomain() },
                     chaptersVersion = recording.chaptersVersion,
+                    rhythmTapsVersion = recording.rhythmTapsVersion,
                     meter = meterOf(recording.tags),
                     subMeter = subMeterOf(recording.tags),
                 )
@@ -187,6 +188,7 @@ internal data class RecordingDto(
     val tags: List<TagDto> = emptyList(),
     val chapters: List<ChapterDto> = emptyList(),
     @SerialName("chapters_version") val chaptersVersion: String? = null,
+    @SerialName("rhythm_taps_version") val rhythmTapsVersion: String? = null,
 )
 
 /** One chapter mark as the server sends it. [dance] is null when no dance is set. */

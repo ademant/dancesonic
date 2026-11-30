@@ -124,6 +124,13 @@ class PlayerController(
         connected()
     }
 
+    /**
+     * The position in the track now playing at this moment, in recording time: the tempo set on the player does not
+     * change it. Null when the player is not connected. Call on the main thread, as for any [MediaController] call.
+     * The rhythm tap field reads it on every tap, since [progress] is only refreshed twice a second (#174).
+     */
+    fun positionNowMs(): Long? = controller?.currentPosition
+
     /** Moves the track now playing to [positionMs], and shows the new position at once. */
     fun seekTo(positionMs: Long) {
         scope.launch(Dispatchers.Main) {

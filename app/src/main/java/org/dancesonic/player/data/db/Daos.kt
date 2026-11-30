@@ -303,6 +303,10 @@ interface DanceLookupDao {
         subMeter: String?,
     )
 
+    /** The rhythm tap revision of one recording from its last lookup, or null when unknown (#174). */
+    @Query("SELECT rhythmTapsVersion FROM dance_lookup WHERE mbid = :mbid")
+    suspend fun rhythmTapsVersionFor(mbid: String): String?
+
     /** The chapters version of one recording from its last lookup, or null when unknown. */
     @Query("SELECT chaptersVersion FROM dance_lookup WHERE mbid = :mbid")
     suspend fun chaptersVersionFor(mbid: String): String?
