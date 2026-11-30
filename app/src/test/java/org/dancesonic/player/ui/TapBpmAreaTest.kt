@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -54,6 +55,28 @@ class TapBpmAreaTest {
         composeRule.onNodeWithText("120 BPM").assertIsDisplayed()
         composeRule.onNodeWithText("Set my BPM").assertIsEnabled().performClick()
         assertEquals(120, saved)
+    }
+
+    @Test
+    fun `forget sits below set my BPM in a narrow tap area`() {
+        composeRule.setContent {
+            MaterialTheme {
+                Box(Modifier.width(180.dp)) {
+                    TapBpmArea(
+                        trackId = "s-1",
+                        savedBpm = 120,
+                        onSet = {},
+                        onClear = {},
+                        message = null,
+                        nowMs = { 0L },
+                    )
+                }
+            }
+        }
+        val set = composeRule.onNodeWithText("Set my BPM").fetchSemanticsNode().boundsInRoot
+        val forget = composeRule.onNodeWithText("Forget").fetchSemanticsNode().boundsInRoot
+
+        assertTrue("Forget must be on its own row, not beside Set my BPM", forget.top >= set.bottom)
     }
 
     private companion object {

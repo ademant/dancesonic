@@ -24,10 +24,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -47,32 +44,43 @@ internal fun formatLength(seconds: Int): String {
     }
 }
 
+/** What saving or clearing a tapped tempo does. Null when the tap area must not be shown. */
+internal data class TapBpmActions(
+    val onSet: (Int) -> Unit,
+    val onClear: () -> Unit,
+)
+
 /**
- * The fixed facts of a track, at the top of its detail view: the cover, title, release, artist and the tap area for
- * the listener's own tempo. The tap area sits to the right of the cover when there is room; on a narrow screen it
- * follows the cover so it never squeezes the text.
+ * The fixed facts of a track, at the top of its detail view: the cover, title, release and artist. When [tapBpm] is
+ * given, the listener's tap tempo is added; it sits to the right of the cover when there is room, and follows the
+ * cover on a narrow screen so it never squeezes the text. Only the expanded player should pass it: the Info dialog
+ * can describe a track other than the one playing.
  */
 @Composable
 internal fun TrackHeader(
     detail: TrackDetail,
     libraryVm: LibraryViewModel,
     coverSize: Dp,
-    onSetBpm: (Int) -> Unit,
-    onClearBpm: () -> Unit,
+    tapBpm: TapBpmActions? = null,
 ) {
     val track = detail.track
     val bpmMessage by libraryVm.bpmMessage.collectAsStateWithLifecycle()
     // A result belongs to the track that was tapped, not to the next one opened in the same dialog.
-    LaunchedEffect(track.id) { libraryVm.clearBpmMessage() }
+    if (tapBpm != null) {
+        LaunchedEffect(track.id) { libraryVm.clearBpmMessage() }
+    }
     val tapArea =
         @Composable {
-            TapBpmArea(
-                trackId = track.id,
-                savedBpm = detail.userBpm,
-                onSet = onSetBpm,
-                onClear = onClearBpm,
-                message = bpmMessage,
-            )
+            tapBpm?.let { actions ->
+                Spacer(Modifier.height(8.dp))
+                TapBpmArea(
+                    trackId = track.id,
+                    savedBpm = detail.userBpm,
+                    onSet = actions.onSet,
+                    onClear = actions.onClear,
+                    message = bpmMessage,
+                )
+            }
         }
     val names =
         @Composable {
@@ -91,7 +99,6 @@ internal fun TrackHeader(
                 Spacer(Modifier.width(HEADER_GAP))
                 Column(Modifier.weight(1f)) {
                     names()
-                    Spacer(Modifier.height(8.dp))
                     tapArea()
                 }
             }
@@ -104,7 +111,6 @@ internal fun TrackHeader(
                 )
                 Column(Modifier.padding(top = 8.dp)) {
                     names()
-                    Spacer(Modifier.height(8.dp))
                     tapArea()
                 }
             }
@@ -148,12 +154,10 @@ internal fun TrackEntries(
 internal fun TrackPreviewDialog(
     trackId: String,
     libraryVm: LibraryViewModel,
-    playbackVm: PlaybackSettingsViewModel,
     onPlay: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var refresh by remember { mutableIntStateOf(0) }
-    val detail by produceState<TrackDetail?>(initialValue = null, trackId, refresh) {
+    val detail by produceState<TrackDetail?>(initialValue = null, trackId) {
         value = libraryVm.trackDetail(trackId)
     }
     AlertDialog(
@@ -164,20 +168,7 @@ internal fun TrackPreviewDialog(
                 if (current == null) {
                     Text("Loading…")
                 } else {
-                    TrackHeader(
-                        detail = current,
-                        libraryVm = libraryVm,
-                        coverSize = PREVIEW_COVER,
-                        onSetBpm = { bpm ->
-                            playbackVm.applyTappedBpm(bpm)
-                            libraryVm.setPersonalBpm(current.track.id, bpm)
-                            refresh++
-                        },
-                        onClearBpm = {
-                            libraryVm.clearPersonalBpm(current.track.id)
-                            refresh++
-                        },
-                    )
+                    TrackHeader(detail = current, libraryVm = libraryVm, coverSize = PREVIEW_COVER)
                     TrackFacts(current)
                     TrackEntries(current, libraryVm)
                 }
@@ -226,11 +217,14 @@ internal fun NowPlayingSheet(
                             detail = current,
                             libraryVm = libraryVm,
                             coverSize = SHEET_COVER,
-                            onSetBpm = { bpm ->
-                                playbackVm.applyTappedBpm(bpm)
-                                libraryVm.setPersonalBpm(current.track.id, bpm)
-                            },
-                            onClearBpm = { libraryVm.clearPersonalBpm(current.track.id) },
+                            tapBpm =
+                                TapBpmActions(
+                                    onSet = { bpm ->
+                                        playbackVm.applyTappedBpm(bpm)
+                                        libraryVm.setPersonalBpm(current.track.id, bpm)
+                                    },
+                                    onClear = { libraryVm.clearPersonalBpm(current.track.id) },
+                                ),
                         )
                         TrackFacts(current)
                         TrackEntries(current, libraryVm)

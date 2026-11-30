@@ -91,10 +91,9 @@ class DanceScreenPlayTest {
     private fun openWaltz(waitFor: String = "Five") {
         val library = host.create { LibraryViewModel(container) }
         val playlists = host.create { PlaylistViewModel(container) }
-        val playback = host.create { PlaybackSettingsViewModel(container) }
         composeRule.setContent {
             MaterialTheme {
-                DanceScreen(library, container.player, playlists, playback, onOpenConfig = {}) { tracks, index ->
+                DanceScreen(library, container.player, playlists, onOpenConfig = {}) { tracks, index ->
                     started += tracks.map { it.track.title } to index
                 }
             }

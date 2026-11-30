@@ -6,7 +6,9 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
@@ -61,9 +63,8 @@ class LibraryScreensTest {
         val library = host.create { LibraryViewModel(container) }
         val playlists = host.create { PlaylistViewModel(container) }
         val connect = host.create { ConnectViewModel(container) }
-        val playback = host.create { PlaybackSettingsViewModel(container) }
         composeRule.setContent {
-            MaterialTheme { LibraryScreen(library, container.player, playlists, connect, playback) }
+            MaterialTheme { LibraryScreen(library, container.player, playlists, connect) }
         }
 
         composeRule.waitUntilAtLeastOneExists(hasText("A · 1"))
@@ -78,13 +79,41 @@ class LibraryScreensTest {
     }
 
     @Test
+    fun `the Info dialog has no tap tempo because there is no play area there`() {
+        val library = host.create { LibraryViewModel(container) }
+        val playlists = host.create { PlaylistViewModel(container) }
+        val connect = host.create { ConnectViewModel(container) }
+        composeRule.setContent {
+            MaterialTheme { LibraryScreen(library, container.player, playlists, connect) }
+        }
+
+        composeRule.waitUntilAtLeastOneExists(hasText("A · 1"))
+        composeRule.onNodeWithText("A · 1").performClick()
+        composeRule.waitUntilAtLeastOneExists(hasText("Ada"))
+        composeRule.onNodeWithText("Ada").performClick()
+        composeRule.waitUntilAtLeastOneExists(hasText("Night"))
+        composeRule.onNodeWithText("Night").performClick()
+        composeRule.waitUntilAtLeastOneExists(hasText("One"))
+        composeRule.onNodeWithContentDescription("More actions for One").performClick()
+        composeRule.onNodeWithText("Info").performClick()
+        composeRule.waitUntilAtLeastOneExists(hasText("Close"))
+
+        composeRule.onAllNodesWithText("Tap tempo").assertCountEquals(0)
+        composeRule
+            .onAllNodesWithContentDescription("Tap the beat to guess this track's tempo")
+            .assertCountEquals(0)
+        composeRule.onAllNodesWithText("Set my BPM").assertCountEquals(0)
+        composeRule.onAllNodesWithText("Forget").assertCountEquals(0)
+        composeRule.onNodeWithText("Length", substring = true).assertIsDisplayed()
+    }
+
+    @Test
     fun `the library root shows its title once, and deeper levels show a tappable path back`() {
         val library = host.create { LibraryViewModel(container) }
         val playlists = host.create { PlaylistViewModel(container) }
         val connect = host.create { ConnectViewModel(container) }
-        val playback = host.create { PlaybackSettingsViewModel(container) }
         composeRule.setContent {
-            MaterialTheme { LibraryScreen(library, container.player, playlists, connect, playback) }
+            MaterialTheme { LibraryScreen(library, container.player, playlists, connect) }
         }
 
         composeRule.waitUntilAtLeastOneExists(hasText("A · 1"))
@@ -108,9 +137,8 @@ class LibraryScreensTest {
         }
         val library = host.create { LibraryViewModel(container) }
         val playlists = host.create { PlaylistViewModel(container) }
-        val playback = host.create { PlaybackSettingsViewModel(container) }
         composeRule.setContent {
-            MaterialTheme { DanceScreen(library, container.player, playlists, playback, onOpenConfig = {}) }
+            MaterialTheme { DanceScreen(library, container.player, playlists, onOpenConfig = {}) }
         }
 
         composeRule.waitUntilAtLeastOneExists(hasText("W · 1"))

@@ -53,6 +53,20 @@ internal class PlaybackPublisher(
         loaded = tracks.associateBy { it.track.id }
     }
 
+    /**
+     * Keeps a personal BPM change in step with a queue loaded earlier. Only the tempo shown and used when the song
+     * starts again changes; the speed of the track playing now is left alone.
+     */
+    fun updateUserBpm(
+        player: Player?,
+        songId: String,
+        userBpm: Int?,
+    ) {
+        val entry = loaded[songId] ?: return
+        loaded = loaded + (songId to entry.copy(tempoBpm = userBpm ?: entry.track.bpm))
+        if (player?.currentMediaItem?.mediaId == songId) publish(player)
+    }
+
     /** The loaded track that [player] plays now, or null. */
     fun current(player: Player): TrackWithTempo? = player.currentMediaItem?.mediaId?.let { loaded[it] }
 

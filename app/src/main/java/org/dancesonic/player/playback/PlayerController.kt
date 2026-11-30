@@ -161,6 +161,19 @@ class PlayerController(
             )
     }
 
+    /**
+     * Keeps the loaded queue in step with a personal BPM saved while it was playing. The speed now playing is kept:
+     * a tap records the beat the listener hears, it does not retime the song.
+     */
+    fun userBpmChanged(
+        songId: String,
+        userBpm: Int?,
+    ) {
+        scope.launch(Dispatchers.Main.immediate) {
+            publisher.updateUserBpm(controller, songId, userBpm)
+        }
+    }
+
     /** Called after a playback setting changed: the track now playing takes the new speed and volume. */
     fun settingsChanged() {
         // Called from the settings collector on a background thread. Main.immediate still moves the work to the main
