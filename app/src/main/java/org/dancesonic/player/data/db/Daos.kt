@@ -146,6 +146,16 @@ interface TrackDao {
         deviation: Double?,
     )
 
+    /** Personal tempos tapped on this phone, for the one-time upload to the account. */
+    @Query(
+        """
+        SELECT id, userBpm AS bpm, userBpmDeviation AS deviationBpm
+        FROM track WHERE userBpm IS NOT NULL
+        ORDER BY id
+        """,
+    )
+    suspend fun storedUserBpms(): List<StoredUserBpm>
+
     @Upsert
     suspend fun upsertAll(tracks: List<TrackEntity>)
 
@@ -179,6 +189,13 @@ interface TrackDao {
 data class TrackWithTempo(
     @Embedded val track: TrackEntity,
     val tempoBpm: Int?,
+)
+
+/** A personal tempo saved on this phone, with the spread of the taps behind it. */
+data class StoredUserBpm(
+    val id: String,
+    val bpm: Int,
+    val deviationBpm: Double?,
 )
 
 /** Stored song count and summed song duration (seconds) of one album. */

@@ -89,6 +89,10 @@ data class ConnectUiState(
     val lastSync: String? = null,
     /** Albums fetched so far in the running sync, or null when no sync is running. */
     val syncProgress: SyncProgress? = null,
+    /** True while stored personal tempos are being sent to the account. */
+    val uploadingPersonalTempos: Boolean = false,
+    /** Outcome of the last personal tempo upload, or the upload in progress. */
+    val personalTempoUpload: String? = null,
 )
 
 data class SyncProgress(
@@ -333,6 +337,44 @@ class ConnectViewModel(
             return
         }
         runSync(settings, incremental = !full)
+    }
+
+    /**
+     * Sends tempos tapped on this phone to the account. Songs already carrying the same account tempo are skipped,
+     * so the action is safe to repeat. It runs separately from catalog sync: a slow upload does not hold up the
+     * Library.
+     */
+    fun uploadPersonalTempos() {
+        val settings = container.currentSettings
+        if (settings == null) {
+            _state.update { it.copy(error = refreshBlockedReason(null)) }
+            return
+        }
+        if (_state.value.busy || _state.value.uploadingPersonalTempos) return
+        _state.update {
+            it.copy(
+                uploadingPersonalTempos = true,
+                personalTempoUpload = "Uploading personal tempos…",
+                error = null,
+            )
+        }
+        viewModelScope.launch {
+            try {
+                val result = container.userBpmUploader.upload(settings)
+                _state.update {
+                    it.copy(uploadingPersonalTempos = false, personalTempoUpload = result.summary())
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: SubsonicException) {
+                _state.update {
+                    it.copy(
+                        uploadingPersonalTempos = false,
+                        personalTempoUpload = "Personal tempos were not uploaded: ${e.message}",
+                    )
+                }
+            }
+        }
     }
 
     /**

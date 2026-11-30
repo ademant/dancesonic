@@ -87,12 +87,7 @@ fun ConfigScreen(
 
         ConfigSection(
             "Subsonic connection",
-            attention =
-                state.busy ||
-                    state.error != null ||
-                    state.verificationCode != null ||
-                    state.certificateFingerprint != null ||
-                    state.replacement != null,
+            attention = connectionNeedsAttention(state),
             summary = summaries.connection,
         ) {
             val current = settings
@@ -113,6 +108,17 @@ fun ConfigScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { vm.sync() }, enabled = !state.busy) { Text("Refresh") }
                     OutlinedButton(onClick = { vm.sync(full = true) }, enabled = !state.busy) { Text("Full rebuild") }
+                }
+                OutlinedButton(
+                    onClick = { vm.uploadPersonalTempos() },
+                    enabled = !state.busy && !state.uploadingPersonalTempos,
+                ) { Text("Upload personal tempos") }
+                Text(
+                    "Sends tempos tapped on this phone to your account. Tempos already there are left alone.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                state.personalTempoUpload?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall)
                 }
                 TextButton(onClick = { vm.disconnect() }) { Text("Disconnect") }
                 if (state.busy) {
@@ -146,6 +152,16 @@ fun ConfigScreen(
         }
     }
 }
+
+/** Opens the connection section whenever it has a result or needs a decision the user could otherwise miss. */
+internal fun connectionNeedsAttention(state: ConnectUiState): Boolean =
+    state.busy ||
+        state.error != null ||
+        state.uploadingPersonalTempos ||
+        state.personalTempoUpload != null ||
+        state.verificationCode != null ||
+        state.certificateFingerprint != null ||
+        state.replacement != null
 
 /**
  * Replaces the stored connection by a scanned code or a typed key. The server is checked first; a server on the local
