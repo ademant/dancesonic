@@ -1,6 +1,7 @@
 package org.dancesonic.player.data
 
 import org.dancesonic.player.data.db.TrackEntity
+import org.dancesonic.player.playback.BarShape
 
 /**
  * What the app shows about one track: the stored track, its album name, the tempo to use (the listener's own value
@@ -16,4 +17,6 @@ data class TrackDetail(
     val userBpm: Int? = null,
     /** Sample standard deviation of the taps behind [userBpm], in BPM. Null when it was not recorded. */
     val userBpmDeviation: Double? = null,
+    /** Where the tapped beats behind [userBpm] fell in the bar. Null when every beat was tapped. */
+    val userBarShape: BarShape? = null,
 )

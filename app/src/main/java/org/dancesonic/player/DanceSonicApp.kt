@@ -300,6 +300,7 @@ class AppContainer(
             currentServer = { currentSettings },
             reporterFor = { UserBpmReporter(it, httpClient) },
             scope = appScope,
+            sendsBarShape = { catalogClient(it).supports(UserBpmReporter.PATTERN_EXTENSION) },
         )
 
     /** One-time upload of tempos tapped before the account sync existed. Safe to repeat. */

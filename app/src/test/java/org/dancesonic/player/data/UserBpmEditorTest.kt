@@ -12,6 +12,9 @@ import org.dancesonic.player.data.db.AlbumEntity
 import org.dancesonic.player.data.db.ArtistEntity
 import org.dancesonic.player.data.db.DanceSonicDatabase
 import org.dancesonic.player.data.db.TrackEntity
+import org.dancesonic.player.data.db.userBarShape
+import org.dancesonic.player.playback.BarShape
+import org.dancesonic.player.playback.TapPattern
 import org.dancesonic.player.playback.TempoEstimate
 import org.dancesonic.player.subsonic.UserBpmReporter
 import org.dancesonic.player.testsupport.TestSubsonicServer
@@ -107,13 +110,81 @@ class UserBpmEditorTest {
             assertEquals(2.5, db.trackDao().get("s-1")?.userBpmDeviation ?: -1.0, 0.001)
         }
 
-    private fun editor(): UserBpmEditor =
+    @Test
+    fun `a bar shape is stored with the tempo and sent when the server can keep it`() =
+        runTest {
+            seedTrack()
+            server.advertised = server.advertised + UserBpmReporter.PATTERN_EXTENSION
+            server.enqueueJson(OK)
+            val editor = editor(sendsBarShape = true)
+
+            editor.set("s-1", TempoEstimate(120, 1.5, POLSKA))
+
+            assertEquals(userBpmSaved(120), editor.message.first { it != null })
+            assertEquals(POLSKA, db.trackDao().get("s-1")?.userBarShape())
+            val url = server.server.takeRequest().url
+            assertEquals("1,3", url.queryParameter("tapped"))
+            assertEquals("0.62", url.queryParameter("positions"))
+        }
+
+    @Test
+    fun `without the extension the bar shape stays on the phone and the tempo is still sent`() =
+        runTest {
+            seedTrack()
+            server.enqueueJson(OK)
+            val editor = editor(sendsBarShape = false)
+
+            editor.set("s-1", TempoEstimate(120, 1.5, POLSKA))
+
+            assertEquals(userBpmSavedShapeLocal(120), editor.message.first { it != null })
+            assertEquals(POLSKA, db.trackDao().get("s-1")?.userBarShape())
+            val url = server.server.takeRequest().url
+            assertEquals("120", url.queryParameter("bpm"))
+            assertNull(url.queryParameter("tapped"))
+        }
+
+    @Test
+    fun `forgetting the tempo also forgets its bar shape`() =
+        runTest {
+            seedTrack()
+            server.enqueueJson(OK)
+            server.enqueueJson(OK)
+            val editor = editor(sendsBarShape = false)
+            editor.set("s-1", TempoEstimate(120, 1.5, POLSKA))
+            editor.message.first { it != null }
+
+            editor.clear("s-1")
+
+            editor.message.first { it == USER_BPM_CLEARED }
+            val row = db.trackDao().get("s-1")
+            assertNull(row?.userBarShape())
+            assertNull(row?.userTappedBeats)
+        }
+
+    @Test
+    fun `tapping every beat again replaces a stored bar shape`() =
+        runTest {
+            seedTrack()
+            server.enqueueJson(OK)
+            server.enqueueJson(OK)
+            val editor = editor(sendsBarShape = false)
+            editor.set("s-1", TempoEstimate(120, 1.5, POLSKA))
+            editor.message.first { it == userBpmSavedShapeLocal(120) }
+
+            editor.set("s-1", TempoEstimate(124, 2.0))
+
+            editor.message.first { it == userBpmSaved(124) }
+            assertNull(db.trackDao().get("s-1")?.userBarShape())
+        }
+
+    private fun editor(sendsBarShape: Boolean = false): UserBpmEditor =
         UserBpmEditor(
             db,
             currentServer = { server.settings },
             reporterFor = { UserBpmReporter(it, server.http) },
             scope = scope,
             io = dispatcher,
+            sendsBarShape = { sendsBarShape },
         )
 
     private suspend fun seedTrack() {
@@ -138,5 +209,6 @@ class UserBpmEditorTest {
 
     private companion object {
         const val OK = """{"subsonic-response":{"status":"ok"}}"""
+        val POLSKA = BarShape(TapPattern.ONE_AND_THREE_IN_THREE, listOf(0.62), listOf(0.02))
     }
 }

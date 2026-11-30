@@ -5,6 +5,7 @@ import org.dancesonic.player.data.db.ArtistEntity
 import org.dancesonic.player.data.db.DanceSonicDatabase
 import org.dancesonic.player.data.db.TEMPO_RANGE
 import org.dancesonic.player.data.db.TrackEntity
+import org.dancesonic.player.data.db.withUserBarShape
 import org.dancesonic.player.subsonic.AlbumDto
 import org.dancesonic.player.subsonic.LibraryChangesDto
 import org.dancesonic.player.subsonic.MAX_USER_BPM_DEVIATION
@@ -111,7 +112,7 @@ internal fun SongDto.toTrack(
         trackGain = replayGain?.trackGain,
         trackPeak = replayGain?.trackPeak,
         sizeBytes = size?.takeIf { it > 0 },
-    )
+    ).withUserBarShape(userBpmPattern?.toBarShape()?.takeIf { userBpm in TEMPO_RANGE })
 
 /**
  * Rows for changed [songs]. A song's album comes from this feed or the store; a song whose album is in neither is
@@ -170,13 +171,28 @@ internal suspend fun DanceSonicDatabase.writeItemRows(
         changedArtists.size + changedAlbums.size + changedTracks.size
 }
 
-/** Carries a saved personal tempo onto a row built from the server, which need not report one. */
-internal fun TrackEntity.withStoredUserBpm(stored: TrackEntity?): TrackEntity =
-    if (userBpm == null && stored?.userBpm != null) {
-        copy(userBpm = stored.userBpm, userBpmDeviation = stored.userBpmDeviation)
-    } else {
-        this
+/**
+ * Carries a saved personal tempo onto a row built from the server, which need not report one. A server without tap
+ * patterns reports the tempo but not the bar shape tapped with it (#170), so a stored shape stays while the tempo is
+ * the same. A different tempo from the account brings its own shape, or none.
+ */
+internal fun TrackEntity.withStoredUserBpm(stored: TrackEntity?): TrackEntity {
+    val storedBpm = stored?.userBpm ?: return this
+    return when {
+        userBpm == null ->
+            copy(userBpm = storedBpm, userBpmDeviation = stored.userBpmDeviation).withBarShapeOf(stored)
+        userBpm == storedBpm && userBeatsPerBar == null -> withBarShapeOf(stored)
+        else -> this
     }
+}
+
+private fun TrackEntity.withBarShapeOf(stored: TrackEntity): TrackEntity =
+    copy(
+        userBeatsPerBar = stored.userBeatsPerBar,
+        userTappedBeats = stored.userTappedBeats,
+        userBeatPositions = stored.userBeatPositions,
+        userBeatPositionDeviations = stored.userBeatPositionDeviations,
+    )
 
 internal fun artistName(raw: String?): String = raw.orEmpty().ifBlank { "Unknown artist" }
 

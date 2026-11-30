@@ -11,6 +11,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import org.dancesonic.player.playback.BarShape
+import org.dancesonic.player.playback.TapPattern
+import org.dancesonic.player.playback.TempoEstimate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -85,6 +88,66 @@ class TapBpmAreaTest {
         val forget = composeRule.onNodeWithText("Forget").fetchSemanticsNode().boundsInRoot
 
         assertTrue("Forget must be on its own row, not beside Set my BPM", forget.top >= set.bottom)
+    }
+
+    @Test
+    fun `a polska tapped on 1 and 3 shows the beat tempo and where beat 3 falls`() {
+        var now = 0L
+        var saved: TempoEstimate? = null
+        composeRule.setContent {
+            MaterialTheme {
+                Box(Modifier.width(320.dp)) {
+                    TapBpmArea(
+                        trackId = "s-1",
+                        savedBpm = null,
+                        onSet = { saved = it },
+                        onClear = {},
+                        message = null,
+                        nowMs = { now },
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithText("Tapping: Every beat").performClick()
+        composeRule.onNodeWithText("Beats 1 and 3 in 3/4").performClick()
+        composeRule.onNodeWithText("Tapping: Beats 1 and 3 in 3/4").assertIsDisplayed()
+        composeRule.onNodeWithText("Start on beat 1; tap 5 times").assertIsDisplayed()
+
+        val tapArea = composeRule.onNodeWithContentDescription(TAP_DESCRIPTION)
+        listOf(0L, 900L, 1_500L, 2_400L, 3_000L).forEach {
+            now = it
+            tapArea.performClick()
+        }
+
+        composeRule.onNodeWithText("120 BPM").assertIsDisplayed()
+        composeRule.onNodeWithText("Beat 3 at 0.60 of the bar (even 0.67) ±0.00").assertIsDisplayed()
+        composeRule.onNodeWithText("Set my BPM").performClick()
+        assertEquals(120, saved?.bpm)
+        assertEquals(TapPattern.ONE_AND_THREE_IN_THREE, saved?.barShape?.pattern)
+        assertEquals(0.60, saved?.barShape?.positions?.single() ?: -1.0, 0.001)
+    }
+
+    @Test
+    fun `a saved bar shape is shown and its pattern is offered again`() {
+        composeRule.setContent {
+            MaterialTheme {
+                Box(Modifier.width(320.dp)) {
+                    TapBpmArea(
+                        trackId = "s-1",
+                        savedBpm = 120,
+                        savedDeviation = 1.0,
+                        savedShape = BarShape(TapPattern.ONE_AND_THREE_IN_THREE, listOf(0.62), listOf(0.02)),
+                        onSet = {},
+                        onClear = {},
+                        message = null,
+                        nowMs = { 0L },
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("Mine: Beat 3 at 0.62 of the bar (even 0.67) ±0.02").assertIsDisplayed()
+        composeRule.onNodeWithText("Tapping: Beats 1 and 3 in 3/4").assertIsDisplayed()
     }
 
     private companion object {

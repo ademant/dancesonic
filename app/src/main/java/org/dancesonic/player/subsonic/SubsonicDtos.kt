@@ -2,6 +2,7 @@ package org.dancesonic.player.subsonic
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import org.dancesonic.player.playback.BarShape
 
 /** Top-level JSON envelope: every Subsonic JSON response is wrapped in `subsonic-response`. */
 @Serializable
@@ -153,6 +154,8 @@ data class SongDto(
     val userBpm: Int? = null,
     /** Spread of the taps behind [userBpm], in BPM. Absent on older values with no recorded spread. */
     val userBpmDeviation: Double? = null,
+    /** Where the caller's tapped beats fell in the bar (`tinysonicUserBpmPattern`). Absent when none is stored. */
+    val userBpmPattern: UserBpmPatternDto? = null,
     /** OpenSubsonic ReplayGain values from folksonic. Absent when the file has none. */
     val replayGain: ReplayGainDto? = null,
     /** File size in bytes. Absent when the server does not report it; the stream is then not bounded. */
@@ -165,3 +168,18 @@ data class ReplayGainDto(
     val trackGain: Double? = null,
     val trackPeak: Double? = null,
 )
+
+/**
+ * The bar shape folksonic stores with a personal tempo (`tinysonicUserBpmPattern`): beats per bar, the tapped beats,
+ * and where each tapped beat after the first falls as a fraction of the bar, with its spread.
+ */
+@Serializable
+data class UserBpmPatternDto(
+    val beatsPerBar: Int? = null,
+    val tapped: List<Int>? = null,
+    val positions: List<Double>? = null,
+    val positionDeviations: List<Double>? = null,
+) {
+    /** The shape, or null when any part is missing or out of range. */
+    fun toBarShape(): BarShape? = BarShape.of(beatsPerBar, tapped, positions, positionDeviations)
+}

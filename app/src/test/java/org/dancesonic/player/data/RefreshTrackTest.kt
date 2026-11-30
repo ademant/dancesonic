@@ -6,6 +6,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.dancesonic.player.dance.NoDanceMetadataSource
 import org.dancesonic.player.data.db.DanceSonicDatabase
+import org.dancesonic.player.data.db.userBarShape
+import org.dancesonic.player.playback.BarShape
+import org.dancesonic.player.playback.TapPattern
 import org.dancesonic.player.testsupport.TestSubsonicServer
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -108,7 +111,76 @@ class RefreshTrackTest {
             assertNull(track.userBpmDeviation)
         }
 
+    @Test
+    fun `a refresh takes the bar shape stored with the account tempo`() =
+        runBlocking(Dispatchers.IO) {
+            server.enqueueJson(songWithUserBpm(132, PATTERN))
+
+            repo.refreshTrack(server.client, "s-1")
+
+            assertEquals(POLSKA, db.trackDao().get("s-1")?.userBarShape())
+        }
+
+    @Test
+    fun `a server without patterns keeps the bar shape tapped with the same tempo`() =
+        runBlocking(Dispatchers.IO) {
+            storeLocal(132)
+            server.enqueueJson(SONG_WITH_USER_BPM)
+
+            repo.refreshTrack(server.client, "s-1")
+
+            assertEquals(POLSKA, db.trackDao().get("s-1")?.userBarShape())
+        }
+
+    @Test
+    fun `a different account tempo drops the bar shape tapped with the old one`() =
+        runBlocking(Dispatchers.IO) {
+            storeLocal(118)
+            server.enqueueJson(SONG_WITH_USER_BPM)
+
+            repo.refreshTrack(server.client, "s-1")
+
+            val track = db.trackDao().get("s-1")!!
+            assertEquals(132, track.userBpm)
+            assertNull(track.userBarShape())
+        }
+
+    @Test
+    fun `an invalid pattern from the server is ignored`() =
+        runBlocking(Dispatchers.IO) {
+            server.enqueueJson(songWithUserBpm(132, """{"beatsPerBar":3,"tapped":[1,3],"positions":[1.4]}"""))
+
+            repo.refreshTrack(server.client, "s-1")
+
+            val track = db.trackDao().get("s-1")!!
+            assertEquals(132, track.userBpm)
+            assertNull(track.userBarShape())
+            assertNull(track.userTappedBeats)
+        }
+
+    private suspend fun storeLocal(bpm: Int) {
+        db.trackDao().setUserBpm("s-1", bpm, 1.5)
+        db.trackDao().setUserBarShape(
+            "s-1",
+            POLSKA.pattern.beatsPerBar,
+            POLSKA.tappedText(),
+            POLSKA.positionsText(),
+            POLSKA.positionDeviationsText(),
+        )
+    }
+
     private companion object {
+        val POLSKA = BarShape(TapPattern.ONE_AND_THREE_IN_THREE, listOf(0.62), listOf(0.02))
+        const val PATTERN = """{"beatsPerBar":3,"tapped":[1,3],"positions":[0.62],"positionDeviations":[0.02]}"""
+
+        fun songWithUserBpm(
+            bpm: Int,
+            pattern: String,
+        ): String =
+            """{"subsonic-response":{"status":"ok","song":{"id":"s-1","title":"One","album":"Night",""" +
+                """"artist":"Ada","albumId":"al-1","track":1,"duration":200,"userBpm":$bpm,""" +
+                """"userBpmPattern":$pattern}}}"""
+
         const val ARTISTS =
             """{"subsonic-response":{"status":"ok","artists":{"index":[{"name":"A",""" +
                 """"artist":[{"id":"ar-1","name":"Ada"}]}]}}}"""

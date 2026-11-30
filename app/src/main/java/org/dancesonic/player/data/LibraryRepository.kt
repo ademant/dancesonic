@@ -26,6 +26,8 @@ import org.dancesonic.player.data.db.DanceTypeCount
 import org.dancesonic.player.data.db.TEMPO_RANGE
 import org.dancesonic.player.data.db.TrackEntity
 import org.dancesonic.player.data.db.TrackWithTempo
+import org.dancesonic.player.data.db.userBarShape
+import org.dancesonic.player.data.db.withUserBarShape
 import org.dancesonic.player.subsonic.AlbumDto
 import org.dancesonic.player.subsonic.DeletedDto
 import org.dancesonic.player.subsonic.LibraryChangesDto
@@ -119,7 +121,15 @@ class LibraryRepository(
         val track = row.track
         val albumName = db.albumDao().get(track.albumId)?.name
         val danceTypes = track.mbid?.let { db.danceMetadataDao().danceTypesFor(it) }.orEmpty()
-        return TrackDetail(track, albumName, row.tempoBpm, danceTypes, track.userBpm, track.userBpmDeviation)
+        return TrackDetail(
+            track,
+            albumName,
+            row.tempoBpm,
+            danceTypes,
+            track.userBpm,
+            track.userBpmDeviation,
+            track.userBarShape(),
+        )
     }
 
     suspend fun tracks(ids: List<String>): List<TrackEntity> = db.trackDao().getAll(ids)
@@ -301,7 +311,8 @@ class LibraryRepository(
                     trackGain = song.replayGain?.trackGain,
                     trackPeak = song.replayGain?.trackPeak,
                     sizeBytes = song.size?.takeIf { it > 0 },
-                )
+                ).withUserBarShape(if (accountBpm == null) null else song.userBpmPattern?.toBarShape())
+                    .withStoredUserBpm(current)
             if (current.copy(syncedAt = now) != fresh) {
                 db.trackDao().upsertAll(listOf(fresh))
             }

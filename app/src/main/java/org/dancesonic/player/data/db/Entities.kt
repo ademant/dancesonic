@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import org.dancesonic.player.playback.BarShape
 
 /** Catalog rows mirror the Subsonic server. `syncedAt` marks the last sync run that changed the row. */
 
@@ -65,6 +66,15 @@ data class TrackEntity(
      * spread was not recorded, or after the account reports a tempo set on another device.
      */
     val userBpmDeviation: Double? = null,
+    /**
+     * The bar the listener tapped [userBpm] in (#170): beats per bar, the tapped beats (`1,3`), where the later tapped
+     * beats fell as fractions of the bar (`0.62`), and their spreads. All four are set together, or all are null when
+     * every beat was tapped. Read them through [userBarShape].
+     */
+    val userBeatsPerBar: Int? = null,
+    val userTappedBeats: String? = null,
+    val userBeatPositions: String? = null,
+    val userBeatPositionDeviations: String? = null,
     /** ReplayGain track gain in dB, from the server. Null when the file has none. */
     val trackGain: Double? = null,
     /** ReplayGain track peak, linear. Null when the file has none. */
@@ -259,3 +269,16 @@ data class OnsetsEntity(
     val strengths: String,
     val fetchedAt: Long,
 )
+
+/** Where the listener's tapped beats fell in the bar, or null when none is stored or the stored values are invalid. */
+fun TrackEntity.userBarShape(): BarShape? =
+    BarShape.decode(userBeatsPerBar, userTappedBeats, userBeatPositions, userBeatPositionDeviations)
+
+/** This row with [shape] as its bar shape, or with none when [shape] is null. */
+fun TrackEntity.withUserBarShape(shape: BarShape?): TrackEntity =
+    copy(
+        userBeatsPerBar = shape?.pattern?.beatsPerBar,
+        userTappedBeats = shape?.tappedText(),
+        userBeatPositions = shape?.positionsText(),
+        userBeatPositionDeviations = shape?.positionDeviationsText(),
+    )
