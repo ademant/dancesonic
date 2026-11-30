@@ -388,6 +388,7 @@ class LibraryRepositoryTest {
             LibraryRepository(db, NoDanceMetadataSource, clock = { 1_000L }).sync(server.client)
 
             assertEquals(126, db.trackDao().get("s-1")?.userBpm)
+            assertEquals(2.25, db.trackDao().get("s-1")?.userBpmDeviation ?: -1.0, 0.001)
             val row = db.trackDao().getAllWithTempo(listOf("s-1")).single()
             assertEquals(126, row.tempoBpm)
             assertNull(row.track.bpm)
@@ -417,7 +418,7 @@ class LibraryRepositoryTest {
 
         const val ALBUM_WITH_USER_BPM = """{"subsonic-response":{"status":"ok","album":{"id":"al-1","name":"Night",
             "artist":"Ada","year":1999,"song":[
-              {"id":"s-1","title":"One","track":1,"duration":200,"userBpm":126}
+              {"id":"s-1","title":"One","track":1,"duration":200,"userBpm":126,"userBpmDeviation":2.25}
             ]}}}"""
 
         const val ALBUM_WITHOUT_SECOND_SONG = """{"subsonic-response":{"status":"ok","album":{"id":"al-1",

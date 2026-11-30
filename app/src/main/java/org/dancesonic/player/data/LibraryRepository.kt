@@ -29,6 +29,7 @@ import org.dancesonic.player.data.db.TrackWithTempo
 import org.dancesonic.player.subsonic.AlbumDto
 import org.dancesonic.player.subsonic.DeletedDto
 import org.dancesonic.player.subsonic.LibraryChangesDto
+import org.dancesonic.player.subsonic.MAX_USER_BPM_DEVIATION
 import org.dancesonic.player.subsonic.SubsonicClient
 import org.dancesonic.player.subsonic.SubsonicException
 import org.dancesonic.player.subsonic.supports
@@ -276,6 +277,7 @@ class LibraryRepository(
             }
 
             val current = db.trackDao().get(songId) ?: stored
+            val accountBpm = song.userBpm?.takeIf { it in TEMPO_RANGE }
             val fresh =
                 TrackEntity(
                     id = songId,
@@ -287,10 +289,15 @@ class LibraryRepository(
                     mbid = song.musicBrainzId?.takeIf { it.isNotBlank() },
                     syncedAt = now,
                     bpm = song.bpm?.takeIf { it in TEMPO_RANGE },
-                    userBpm = song.userBpm?.takeIf { it in TEMPO_RANGE } ?: current.userBpm,
-                    // A tempo from the account has no local tap spread; only a carried-over local one keeps its own.
+                    userBpm = accountBpm ?: current.userBpm,
+                    // A tempo from the account carries its own spread. An older server value without one clears the
+                    // local spread, which belongs to a different tempo.
                     userBpmDeviation =
-                        if (song.userBpm?.takeIf { it in TEMPO_RANGE } == null) current.userBpmDeviation else null,
+                        if (accountBpm == null) {
+                            current.userBpmDeviation
+                        } else {
+                            song.userBpmDeviation?.takeIf { it in 0.0..MAX_USER_BPM_DEVIATION }
+                        },
                     trackGain = song.replayGain?.trackGain,
                     trackPeak = song.replayGain?.trackPeak,
                     sizeBytes = song.size?.takeIf { it > 0 },

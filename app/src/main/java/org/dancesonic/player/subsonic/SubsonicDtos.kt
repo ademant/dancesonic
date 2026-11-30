@@ -132,6 +132,9 @@ data class AlbumDto(
     val song: List<SongDto> = emptyList(),
 )
 
+/** Largest tap spread the server accepts for [SongDto.userBpmDeviation], in BPM. */
+internal const val MAX_USER_BPM_DEVIATION = 300.0
+
 @Serializable
 data class SongDto(
     val id: String,
@@ -148,6 +151,8 @@ data class SongDto(
     val bpm: Int? = null,
     /** The caller's own tapped tempo on folksonic. Absent when none is stored for this account. */
     val userBpm: Int? = null,
+    /** Spread of the taps behind [userBpm], in BPM. Absent on older values with no recorded spread. */
+    val userBpmDeviation: Double? = null,
     /** OpenSubsonic ReplayGain values from folksonic. Absent when the file has none. */
     val replayGain: ReplayGainDto? = null,
     /** File size in bytes. Absent when the server does not report it; the stream is then not bounded. */

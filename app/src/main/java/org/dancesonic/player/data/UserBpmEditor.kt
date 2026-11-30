@@ -22,8 +22,9 @@ internal const val USER_BPM_CLEARED = "Personal tempo removed"
 internal fun userBpmSaved(bpm: Int): String = "Personal tempo $bpm BPM saved"
 
 /**
- * Writes the listener's own tempo. The phone is updated first, so playback and the Library change at once; the same
- * value is then sent to folksonic, where it stays with the account rather than with the song's library tempo.
+ * Writes the listener's own tempo and tap spread. The phone is updated first, so playback and the Library change at
+ * once; the same values are then sent to folksonic, where they stay with the account rather than with the song's
+ * library tempo.
  */
 class UserBpmEditor(
     private val database: DanceSonicDatabase,
@@ -68,7 +69,9 @@ class UserBpmEditor(
             }
             _message.value =
                 try {
-                    withContext(io) { reporterFor(settings).set(trackId, estimate?.bpm) }
+                    withContext(io) {
+                        reporterFor(settings).set(trackId, estimate?.bpm, estimate?.deviationBpm)
+                    }
                     estimate?.let { userBpmSaved(it.bpm) } ?: USER_BPM_CLEARED
                 } catch (e: CancellationException) {
                     throw e
