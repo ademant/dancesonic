@@ -133,6 +133,16 @@ class ConnectViewModelTest {
     }
 
     @Test
+    fun `uploading personal tempos without a server explains why nothing happens`() {
+        val vm = host.create { ConnectViewModel(container) }
+
+        vm.uploadPersonalTempos()
+
+        assertEquals("Not connected to a server. Connect again to sync.", vm.state.value.error)
+        assertFalse(vm.state.value.uploadingPersonalTempos)
+    }
+
+    @Test
     fun `invalid pairing code is reported without starting a connection`() {
         val vm = host.create { ConnectViewModel(container) }
 

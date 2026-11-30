@@ -44,6 +44,7 @@ import org.dancesonic.player.data.SyncStateStore
 import org.dancesonic.player.data.SyncTimings
 import org.dancesonic.player.data.TrackRefreshThrottle
 import org.dancesonic.player.data.UserBpmEditor
+import org.dancesonic.player.data.UserBpmUploader
 import org.dancesonic.player.data.db.DanceSonicDatabase
 import org.dancesonic.player.data.db.TrackEntity
 import org.dancesonic.player.playback.AudioCache
@@ -299,6 +300,14 @@ class AppContainer(
             currentServer = { currentSettings },
             reporterFor = { UserBpmReporter(it, httpClient) },
             scope = appScope,
+        )
+
+    /** One-time upload of tempos tapped before the account sync existed. Safe to repeat. */
+    val userBpmUploader =
+        UserBpmUploader(
+            database,
+            clientFor = ::catalogClient,
+            reporterFor = { UserBpmReporter(it, httpClient) },
         )
 
     /** The playback choices, kept in memory so the player reads them without waiting for the store. */
