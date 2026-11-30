@@ -17,6 +17,7 @@ import org.dancesonic.player.subsonic.UserBpmReporter
 import org.dancesonic.player.testsupport.TestSubsonicServer
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -61,13 +62,9 @@ class UserBpmEditorTest {
             assertEquals(userBpmSaved(124), editor.message.first { it != null })
             assertEquals(124, db.trackDao().get("s-1")?.userBpm)
             assertEquals(3.25, db.trackDao().get("s-1")?.userBpmDeviation ?: -1.0, 0.001)
-            assertEquals(
-                "124",
-                server.server
-                    .takeRequest()
-                    .url
-                    .queryParameter("bpm"),
-            )
+            val request = server.server.takeRequest()
+            assertEquals("124", request.url.queryParameter("bpm"))
+            assertEquals("3.25", request.url.queryParameter("deviation"))
         }
 
     @Test
@@ -86,13 +83,9 @@ class UserBpmEditorTest {
             assertEquals(USER_BPM_CLEARED, editor.message.first { it == USER_BPM_CLEARED })
             assertEquals(null, db.trackDao().get("s-1")?.userBpm)
             assertEquals(null, db.trackDao().get("s-1")?.userBpmDeviation)
-            assertEquals(
-                "0",
-                server.server
-                    .takeRequest()
-                    .url
-                    .queryParameter("bpm"),
-            )
+            val request = server.server.takeRequest()
+            assertEquals("0", request.url.queryParameter("bpm"))
+            assertNull(request.url.queryParameter("deviation"))
         }
 
     @Test

@@ -9,6 +9,7 @@ import org.dancesonic.player.data.db.DanceSonicDatabase
 import org.dancesonic.player.testsupport.TestSubsonicServer
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -81,6 +82,32 @@ class RefreshTrackTest {
             assertEquals("Day", db.albumDao().get("al-1")!!.name)
         }
 
+    @Test
+    fun `a refresh takes the tap spread stored with the account tempo`() =
+        runBlocking(Dispatchers.IO) {
+            db.trackDao().setUserBpm("s-1", 118, 2.5)
+            server.enqueueJson(SONG_WITH_USER_BPM_AND_DEVIATION)
+
+            repo.refreshTrack(server.client, "s-1")
+
+            val track = db.trackDao().get("s-1")!!
+            assertEquals(132, track.userBpm)
+            assertEquals(4.5, track.userBpmDeviation ?: -1.0, 0.001)
+        }
+
+    @Test
+    fun `a refresh of an older account tempo clears the local tap spread`() =
+        runBlocking(Dispatchers.IO) {
+            db.trackDao().setUserBpm("s-1", 118, 2.5)
+            server.enqueueJson(SONG_WITH_USER_BPM)
+
+            repo.refreshTrack(server.client, "s-1")
+
+            val track = db.trackDao().get("s-1")!!
+            assertEquals(132, track.userBpm)
+            assertNull(track.userBpmDeviation)
+        }
+
     private companion object {
         const val ARTISTS =
             """{"subsonic-response":{"status":"ok","artists":{"index":[{"name":"A",""" +
@@ -105,6 +132,15 @@ class RefreshTrackTest {
         const val SONG_RETITLED =
             """{"subsonic-response":{"status":"ok","song":{"id":"s-1","title":"Uno","album":"Night",""" +
                 """"artist":"Ada","albumId":"al-1","track":1,"duration":200,"musicBrainzId":"rec-1"}}}"""
+
+        const val SONG_WITH_USER_BPM =
+            """{"subsonic-response":{"status":"ok","song":{"id":"s-1","title":"One","album":"Night",""" +
+                """"artist":"Ada","albumId":"al-1","track":1,"duration":200,"userBpm":132}}}"""
+
+        const val SONG_WITH_USER_BPM_AND_DEVIATION =
+            """{"subsonic-response":{"status":"ok","song":{"id":"s-1","title":"One","album":"Night",""" +
+                """"artist":"Ada","albumId":"al-1","track":1,"duration":200,"userBpm":132,""" +
+                """"userBpmDeviation":4.5}}}"""
 
         const val SONG_IN_RENAMED_ALBUM =
             """{"subsonic-response":{"status":"ok","song":{"id":"s-1","title":"One","album":"Day",""" +

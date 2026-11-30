@@ -7,6 +7,7 @@ import org.dancesonic.player.data.db.TEMPO_RANGE
 import org.dancesonic.player.data.db.TrackEntity
 import org.dancesonic.player.subsonic.AlbumDto
 import org.dancesonic.player.subsonic.LibraryChangesDto
+import org.dancesonic.player.subsonic.MAX_USER_BPM_DEVIATION
 import org.dancesonic.player.subsonic.SongDto
 
 // Catalog rows built from what the server listed, and the writes of a change feed with items. None of this needs the
@@ -106,6 +107,7 @@ internal fun SongDto.toTrack(
         syncedAt = runStart,
         bpm = bpm?.takeIf { it in TEMPO_RANGE },
         userBpm = userBpm?.takeIf { it in TEMPO_RANGE },
+        userBpmDeviation = userBpmDeviation?.takeIf { it in 0.0..MAX_USER_BPM_DEVIATION },
         trackGain = replayGain?.trackGain,
         trackPeak = replayGain?.trackPeak,
         sizeBytes = size?.takeIf { it > 0 },
