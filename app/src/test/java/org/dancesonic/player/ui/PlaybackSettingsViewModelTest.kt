@@ -55,11 +55,22 @@ class PlaybackSettingsViewModelTest {
         }
 
     @Test
-    fun `a tapped tempo outside the player bar range is limited`() =
+    fun `a tapped tempo above 180 is kept`() =
         runTest {
             val vm = host.create { PlaybackSettingsViewModel(container) }
 
             vm.applyTappedBpm(240)
+
+            val settings = vm.settings.first { it.targetBpm == 240 }
+            assertEquals(TempoMode.Bpm, settings.tempoMode)
+        }
+
+    @Test
+    fun `a tapped tempo outside the player bar range is limited`() =
+        runTest {
+            val vm = host.create { PlaybackSettingsViewModel(container) }
+
+            vm.applyTappedBpm(400)
 
             val settings = vm.settings.first { it.targetBpm == PlaybackMath.MAX_TARGET_BPM }
             assertEquals(TempoMode.Bpm, settings.tempoMode)

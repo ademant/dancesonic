@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.pow
 
 /** How the player bar's tempo control works. */
@@ -35,7 +36,9 @@ object PlaybackMath {
     const val MIN_TEMPO = 0.5f
     const val MAX_TEMPO = 1.5f
     const val MIN_TARGET_BPM = 60
-    const val MAX_TARGET_BPM = 180
+
+    /** Matches the server's valid BPM range and the fastest beat the tap estimator accepts (a 200 ms gap). */
+    const val MAX_TARGET_BPM = 300
     const val DEFAULT_TARGET_BPM = 120
 
     /**
@@ -94,6 +97,11 @@ object PlaybackMath {
 class PlaybackSettingsStore(
     private val dataStore: DataStore<Preferences>,
 ) {
+    private val applyToPlayback = AtomicBoolean(true)
+
+    /** Whether the next saved choice should change the track now playing; consumed by the app's settings collector. */
+    internal fun consumeApplyToPlayback(): Boolean = applyToPlayback.getAndSet(true)
+
     val settings: Flow<PlaybackSettings> =
         dataStore.data.map { prefs ->
             PlaybackSettings(
@@ -117,6 +125,15 @@ class PlaybackSettingsStore(
             prefs[TARGET_BPM] = settings.targetBpm
             prefs[KEEP_TEMPO] = settings.keepTempoForNextTrack
         }
+    }
+
+    /**
+     * Persists a choice without changing the track now playing. A tapped BPM is a measurement of the beat being heard,
+     * so storing its target must not retime the song.
+     */
+    suspend fun saveWithoutPlaybackChange(settings: PlaybackSettings) {
+        applyToPlayback.set(false)
+        save(settings)
     }
 
     private companion object {

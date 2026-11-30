@@ -488,7 +488,8 @@ class AppContainer(
         playbackSettingsStore.settings
             .onEach {
                 currentPlaybackSettings = it
-                player.settingsChanged()
+                // A tap tempo only records a measurement; its target save must not retime the track being heard.
+                if (playbackSettingsStore.consumeApplyToPlayback()) player.settingsChanged()
             }.launchIn(appScope)
     }
 }

@@ -58,8 +58,8 @@ class TapTempoEstimatorTest {
 
         val fast = TapTempoEstimator()
         fast.tap(0L)
-        fast.tap(250L)
-        assertEquals(PlaybackMath.MAX_TARGET_BPM, fast.tap(500L))
+        fast.tap(200L)
+        assertEquals(PlaybackMath.MAX_TARGET_BPM, fast.tap(400L))
     }
 
     @Test

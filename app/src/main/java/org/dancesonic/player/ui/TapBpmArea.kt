@@ -3,7 +3,6 @@ package org.dancesonic.player.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -95,11 +94,10 @@ internal fun TapBpmArea(
                 style = MaterialTheme.typography.bodySmall,
             )
             savedBpm?.let { Text("My BPM: $it", style = MaterialTheme.typography.bodySmall) }
-            Row(horizontalArrangement = Arrangement.Center) {
-                TextButton(onClick = { estimate?.let(onSet) }, enabled = estimate != null) { Text("Set my BPM") }
-                if (savedBpm != null) {
-                    TextButton(onClick = onClear) { Text("Forget") }
-                }
+            // One button per row: beside each other they squeeze "Forget" into a one-character column on a phone.
+            TextButton(onClick = { estimate?.let(onSet) }, enabled = estimate != null) { Text("Set my BPM") }
+            if (savedBpm != null) {
+                TextButton(onClick = onClear) { Text("Forget") }
             }
             message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         }

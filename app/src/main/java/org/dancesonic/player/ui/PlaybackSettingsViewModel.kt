@@ -28,11 +28,11 @@ class PlaybackSettingsViewModel(
     fun setTargetBpm(bpm: Int) = update { it.copy(targetBpm = bpm) }
 
     /**
-     * Uses [bpm] as the playback target and switches to BPM mode in one save. A tap tempo is the tempo of the track,
-     * so starting it at that value plays at its natural speed.
+     * Uses [bpm] as the playback target and switches to BPM mode without retiming the track now playing. A tap is a
+     * measurement of the beat the listener hears, not a request to change the current speed.
      */
     fun applyTappedBpm(bpm: Int) =
-        update {
+        update(applyToPlayback = false) {
             it.copy(
                 tempoMode = TempoMode.Bpm,
                 targetBpm = bpm.coerceIn(PlaybackMath.MIN_TARGET_BPM, PlaybackMath.MAX_TARGET_BPM),
@@ -41,9 +41,17 @@ class PlaybackSettingsViewModel(
 
     fun setKeepTempoForNextTrack(keep: Boolean) = update { it.copy(keepTempoForNextTrack = keep) }
 
-    private fun update(change: (PlaybackSettings) -> PlaybackSettings) {
+    private fun update(
+        applyToPlayback: Boolean = true,
+        change: (PlaybackSettings) -> PlaybackSettings,
+    ) {
         viewModelScope.launch {
-            container.playbackSettingsStore.save(change(container.currentPlaybackSettings))
+            val next = change(container.currentPlaybackSettings)
+            if (applyToPlayback) {
+                container.playbackSettingsStore.save(next)
+            } else {
+                container.playbackSettingsStore.saveWithoutPlaybackChange(next)
+            }
         }
     }
 }

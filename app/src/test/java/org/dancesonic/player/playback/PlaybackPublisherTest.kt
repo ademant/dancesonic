@@ -113,6 +113,38 @@ class PlaybackPublisherTest {
     }
 
     @Test
+    fun `a saved personal tempo updates the loaded queue without changing the speed`() {
+        val libraryRow =
+            TrackWithTempo(
+                TrackEntity(
+                    id = "s-1",
+                    albumId = "a-1",
+                    artistName = "Ada",
+                    title = "Title s-1",
+                    trackNumber = 1,
+                    durationSec = 100,
+                    mbid = null,
+                    syncedAt = 0L,
+                    bpm = 90,
+                ),
+                90,
+            )
+        publisher.load(listOf(libraryRow, track("s-2", 120, 200)))
+        player.setMediaItems(listOf(item("s-1"), item("s-2")), 0, 0L)
+        idle()
+        assertEquals(90, publisher.state.value.trackBpm)
+
+        publisher.updateUserBpm(player, "s-1", 126)
+
+        assertEquals(126, publisher.state.value.trackBpm)
+        assertEquals(1f, player.playbackParameters.speed, 0f)
+
+        // Forgetting it falls back to the library tempo for the same loaded track.
+        publisher.updateUserBpm(player, "s-1", null)
+        assertEquals(90, publisher.state.value.trackBpm)
+    }
+
+    @Test
     fun `a song queued twice gets a row for each time`() {
         player.setMediaItems(listOf(item("s-1"), item("s-2"), item("s-1")))
         idle()

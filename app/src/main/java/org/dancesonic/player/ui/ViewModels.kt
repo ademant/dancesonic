@@ -732,14 +732,20 @@ class LibraryViewModel(
     /** What the last personal-tempo change said: whether it was saved to the account or stays on the phone. */
     val bpmMessage: StateFlow<String?> = container.userBpms.message
 
-    /** Saves [bpm] as the listener's own tempo for [id] and applies it to playback through the settings view model. */
+    /** Saves [bpm] as the listener's own tempo for [id], keeping the loaded queue's tempo in step. */
     fun setPersonalBpm(
         id: String,
         bpm: Int,
-    ) = container.userBpms.set(id, bpm)
+    ) {
+        container.userBpms.set(id, bpm)
+        container.player.userBpmChanged(id, bpm)
+    }
 
     /** Removes the listener's tempo for [id], so the library's tempo is used again. */
-    fun clearPersonalBpm(id: String) = container.userBpms.clear(id)
+    fun clearPersonalBpm(id: String) {
+        container.userBpms.clear(id)
+        container.player.userBpmChanged(id, null)
+    }
 
     fun clearBpmMessage() = container.userBpms.clearMessage()
 
