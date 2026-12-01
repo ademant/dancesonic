@@ -18,7 +18,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -37,10 +36,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.dancesonic.player.data.ShoesView
 import org.dancesonic.player.data.db.AlbumEntity
 import org.dancesonic.player.data.db.ArtistEntity
 import org.dancesonic.player.data.db.DanceTypeCount
@@ -68,6 +66,7 @@ fun LibraryScreen(
     BackHandler(enabled = openAlbum == null && openArtist != null) { artistId = null }
 
     val artists by vm.artists.collectAsStateWithLifecycle()
+    val shoes by vm.shoes.collectAsStateWithLifecycle()
     val artistName = artists.firstOrNull { it.id == openArtist }?.name
     val albumName by produceState<String?>(null, openAlbum) { value = openAlbum?.let { vm.album(it)?.name } }
     val crumbs =
@@ -100,6 +99,7 @@ fun LibraryScreen(
                         playlistVm = playlistVm,
                         libraryVm = vm,
                         listState = keptListState(vm, "tracks:$openAlbum"),
+                        shoes = shoes,
                     )
                 }
             openArtist != null ->
@@ -180,10 +180,11 @@ private fun TrackList(
     playlistVm: PlaylistViewModel,
     libraryVm: LibraryViewModel,
     listState: LazyListState,
+    shoes: Map<String, ShoesView>,
+    tabularDetails: Boolean = false,
 ) {
     var addingTrack by remember { mutableStateOf<TrackWithTempo?>(null) }
     var previewing by remember { mutableStateOf<TrackWithTempo?>(null) }
-    val shoesState by libraryVm.shoes.collectAsStateWithLifecycle()
     val signedIn by libraryVm.signedIn.collectAsStateWithLifecycle()
     LaunchedEffect(tracks) { libraryVm.refreshShoes(tracks.mapNotNull { it.track.mbid }) }
     if (tracks.isEmpty()) {
@@ -194,7 +195,8 @@ private fun TrackList(
         items(tracks, key = { it.track.id }) { row ->
             TrackRow(
                 row = row,
-                shoes = trackShoes(row.track.mbid, row.track.mbid?.let { shoesState[it] }, signedIn),
+                shoes = trackShoes(row.track.mbid, row.track.mbid?.let { shoes[it] }, signedIn),
+                tabularDetails = tabularDetails,
                 actions =
                     TrackRowActions(
                         onPlay = { onPlay(tracks.indexOf(row)) },
@@ -232,6 +234,7 @@ fun DanceScreen(
     play: (List<TrackWithTempo>, Int) -> Unit = player::play,
 ) {
     val danceTypes by vm.danceTypes.collectAsStateWithLifecycle()
+    val shoes by vm.shoes.collectAsStateWithLifecycle()
     var danceType by rememberSaveable { mutableStateOf<String?>(null) }
     BackHandler(enabled = danceType != null) { danceType = null }
 
@@ -272,7 +275,10 @@ fun DanceScreen(
                 val tracks by remember(
                     selected,
                 ) { vm.tracksForDance(selected) }.collectAsStateWithLifecycle(emptyList())
-                val shown = remember(tracks, trackSort, shuffleSeed) { sortTracks(tracks, trackSort, shuffleSeed) }
+                val shown =
+                    remember(tracks, trackSort, shuffleSeed, shoes) {
+                        sortTracks(tracks, trackSort, shuffleSeed, shoes)
+                    }
                 val listState = keptListState(vm, "dance:$selected")
                 ScrollToTopOnReorder(listState, order = trackSort to shuffleSeed)
                 // The header names the tab; the path, Play and the sort only appear once a dance is open.
@@ -293,6 +299,8 @@ fun DanceScreen(
                     playlistVm = playlistVm,
                     libraryVm = vm,
                     listState = listState,
+                    shoes = shoes,
+                    tabularDetails = true,
                 )
             }
         }
@@ -383,62 +391,11 @@ internal fun keptListState(
 }
 
 /** What a track row does: a tap plays it; its menu shows the info or adds it to a playlist. */
-private class TrackRowActions(
+internal class TrackRowActions(
     val onPlay: () -> Unit,
     val onInfo: () -> Unit,
     val onAddToPlaylist: () -> Unit,
 )
-
-/** The three dots that open a track's menu. */
-private const val MORE_ACTIONS = "\u22EE"
-
-@Composable
-private fun TrackRow(
-    row: TrackWithTempo,
-    shoes: TrackShoes,
-    actions: TrackRowActions,
-) {
-    val track = row.track
-    var menuOpen by remember { mutableStateOf(false) }
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = actions.onPlay).padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(track.title, style = MaterialTheme.typography.bodyLarge)
-            val tempo = row.tempoBpm?.let { " · $it BPM" }.orEmpty()
-            val length = track.durationSec?.let { " · ${formatLength(it)}" }.orEmpty()
-            Text(track.artistName + tempo + length, style = MaterialTheme.typography.bodySmall)
-            shoes.line?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-        }
-        Box {
-            IconButton(
-                onClick = { menuOpen = true },
-                modifier = Modifier.semantics { contentDescription = "More actions for ${track.title}" },
-            ) {
-                Text(MORE_ACTIONS, style = MaterialTheme.typography.titleMedium)
-            }
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                DropdownMenuItem(
-                    text = { Text("Info") },
-                    onClick = {
-                        menuOpen = false
-                        actions.onInfo()
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text("Add to playlist") },
-                    onClick = {
-                        menuOpen = false
-                        actions.onAddToPlaylist()
-                    },
-                )
-            }
-        }
-    }
-    HorizontalDivider()
-}
 
 @Composable
 fun AddToPlaylistDialog(
