@@ -24,7 +24,8 @@ internal suspend fun <T> danceBrainzCall(block: suspend () -> T): T =
 
 /**
  * The message for a DanceBrainz refusal code the app understands, or null for any other code. This covers this
- * phone's sign-in (#69) and the reasons a prelude can be refused (#160), and why rhythm taps can be refused (#174).
+ * phone's sign-in (#69), the reasons a prelude can be refused (#160), and why rhythm taps (#174) and dance step taps
+ * (#178) can be refused.
  */
 internal fun refusalMessage(code: String?): String? =
     when (code) {
@@ -42,7 +43,7 @@ internal fun refusalMessage(code: String?): String? =
 /** The message for a refusal of rhythm taps (#174), or null for any other code. */
 private fun rhythmRefusalMessage(code: String?): String? =
     when (code) {
-        "segments_unordered" -> "The rhythm changes of these taps overlap or are out of order."
+        "segments_unordered" -> "The parts of these taps overlap or are out of order."
         "tap_outside_segment" -> "A tap lies outside its rhythm part."
         "taps_unordered" -> "The taps are out of order."
         "tap_past_end" -> "A tap lies past the end of the recording."
@@ -50,6 +51,17 @@ private fun rhythmRefusalMessage(code: String?): String? =
         "pattern_invalid" -> "DanceBrainz does not know this rhythm pattern, or cannot read it."
         "unsupported_content_encoding", "bad_content_encoding" ->
             "This DanceBrainz server does not take compressed uploads."
+        else -> stepRefusalMessage(code)
+    }
+
+/** The message for a refusal of dance step taps (#178), or null for any other code. */
+private fun stepRefusalMessage(code: String?): String? =
+    when (code) {
+        "no_taps" -> "A session needs at least one tap."
+        "no_segments" -> "A session needs at least one dance."
+        "too_many_segments" -> "These taps cover more chapters than DanceBrainz takes in one session."
+        "tag_not_dance" -> "DanceBrainz does not know the dance of a chapter. Choose the chapter's dance again."
+        "invalid_playback" -> "DanceBrainz did not accept how the sound was played."
         else -> null
     }
 

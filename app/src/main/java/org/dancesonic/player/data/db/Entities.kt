@@ -177,6 +177,9 @@ object EditKind {
 
     /** A rhythm tap session to add, as the JSON in [EditEntity.payload] (#174). */
     const val RHYTHM_SESSION = "rhythm_session"
+
+    /** A dance step tap session to add, as the JSON in [EditEntity.payload] (#178). */
+    const val STEP_SESSION = "step_session"
 }
 
 /** The states in [EditEntity.status]. */

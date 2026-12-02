@@ -326,6 +326,19 @@ private fun PlaybackSection(playbackVm: PlaybackSettingsViewModel) {
                 "Needs a DanceBrainz sign-in.",
             style = MaterialTheme.typography.bodySmall,
         )
+        Row(
+            Modifier.fillMaxWidth().clickable { playbackVm.setShowStepTaps(!settings.showStepTaps) },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(checked = settings.showStepTaps, onCheckedChange = null)
+            Text("Show the dance step tap field in the player")
+        }
+        Text(
+            "Tap each step of the dance and store it on DanceBrainz for research on telling dances apart. " +
+                "The dance comes from the track's chapters. Your sessions stay private to your account. " +
+                "Needs a DanceBrainz sign-in.",
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
 }
 

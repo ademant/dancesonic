@@ -141,6 +141,7 @@ fun DanceSonicRoot(container: AppContainer) {
     val danceVm: DanceBrainzViewModel = viewModel { DanceBrainzViewModel(container) }
     val playbackVm: PlaybackSettingsViewModel = viewModel { PlaybackSettingsViewModel(container) }
     val rhythmVm: RhythmTapViewModel = viewModel { RhythmTapViewModel(container) }
+    val stepVm: StepTapViewModel = viewModel { StepTapViewModel(container) }
     val offlineVm: OfflineViewModel = viewModel { OfflineViewModel(container) }
     val studioVm: StudioViewModel = viewModel { StudioViewModel(container) }
 
@@ -179,7 +180,9 @@ fun DanceSonicRoot(container: AppContainer) {
         }
     }
     if (showNowPlaying) {
-        NowPlayingSheet(libraryVm, container.player, playbackVm, rhythmVm) { showNowPlaying = false }
+        NowPlayingSheet(libraryVm, container.player, playbackVm, TapFieldViewModels(rhythmVm, stepVm)) {
+            showNowPlaying = false
+        }
     }
 }
 

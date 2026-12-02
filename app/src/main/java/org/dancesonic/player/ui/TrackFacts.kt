@@ -189,6 +189,12 @@ internal fun TrackPreviewDialog(
     )
 }
 
+/** The view models of the contributor tap fields in the expanded player: rhythm (#174) and dance steps (#178). */
+internal data class TapFieldViewModels(
+    val rhythm: RhythmTapViewModel,
+    val steps: StepTapViewModel,
+)
+
 /**
  * The header of the expanded player. The BPM tap area is shown only when [showTapBpm] is on (#173); hiding it keeps
  * a saved personal BPM.
@@ -228,7 +234,7 @@ internal fun NowPlayingSheet(
     libraryVm: LibraryViewModel,
     player: PlayerController,
     playbackVm: PlaybackSettingsViewModel,
-    rhythmVm: RhythmTapViewModel,
+    tapFields: TapFieldViewModels,
     onDismiss: () -> Unit,
 ) {
     val detail by libraryVm.nowPlaying.collectAsStateWithLifecycle()
@@ -272,7 +278,16 @@ internal fun NowPlayingSheet(
                                 title = current.track.title,
                                 playing = playback.isPlaying && playback.nowPlayingId == current.track.id,
                                 positionNow = player::positionNowMs,
-                                vm = rhythmVm,
+                                vm = tapFields.rhythm,
+                            )
+                        }
+                        if (settings.showStepTaps && mbid != null) {
+                            val progress by player.progress.collectAsStateWithLifecycle()
+                            StepTapPanel(
+                                tune = StepTune(mbid, current.track.title, progress.positionMs),
+                                playing = playback.isPlaying && playback.nowPlayingId == current.track.id,
+                                positionNow = player::positionNowMs,
+                                vm = tapFields.steps,
                             )
                         }
                     }

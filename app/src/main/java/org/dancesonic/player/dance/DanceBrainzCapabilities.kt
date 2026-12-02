@@ -22,6 +22,17 @@ data class RhythmTapsCapability(
     }
 }
 
+/**
+ * What a DanceBrainz server allows for dance step tap sessions (dancebrainz #351). [routes] are the playback routes a
+ * session may name.
+ */
+data class StepTapsCapability(
+    val maxTaps: Int,
+    val maxSegments: Int,
+    val routes: List<String>,
+    val write: Boolean,
+)
+
 /** Reads `GET /api/v1/capabilities`, which is public. */
 class DanceBrainzCapabilitiesClient internal constructor(
     private val service: DanceBrainzCapabilitiesService,
@@ -46,8 +57,24 @@ class DanceBrainzCapabilitiesClient internal constructor(
         )
     }
 
+    /**
+     * The server's step tap support, or null when it has none, counts time in a unit other than milliseconds, or
+     * segments steps by something other than dances.
+     */
+    suspend fun stepTaps(): StepTapsCapability? {
+        val steps = danceBrainzCall { service.capabilities() }.stepTaps ?: return null
+        if (steps.timeUnit != TIME_UNIT_MS || steps.maxTaps <= 0 || steps.tagType != DANCE_TAG_TYPE) return null
+        return StepTapsCapability(
+            maxTaps = steps.maxTaps,
+            maxSegments = steps.maxSegments?.takeIf { it > 0 } ?: RhythmTapsCapability.DEFAULT_MAX_SEGMENTS,
+            routes = steps.playbackRoutes,
+            write = steps.write,
+        )
+    }
+
     private companion object {
         const val TIME_UNIT_MS = "ms"
+        const val DANCE_TAG_TYPE = "dance"
     }
 }
 
@@ -60,6 +87,7 @@ internal interface DanceBrainzCapabilitiesService {
 @Serializable
 internal data class CapabilitiesDto(
     @SerialName("rhythm_taps") val rhythmTaps: RhythmTapsCapabilityDto? = null,
+    @SerialName("step_taps") val stepTaps: StepTapsCapabilityDto? = null,
 )
 
 @Serializable
@@ -68,5 +96,15 @@ internal data class RhythmTapsCapabilityDto(
     @SerialName("max_segments") val maxSegments: Int? = null,
     @SerialName("time_unit") val timeUnit: String = "",
     @SerialName("tag_type") val tagType: String = "",
+    val write: Boolean = false,
+)
+
+@Serializable
+internal data class StepTapsCapabilityDto(
+    @SerialName("max_taps") val maxTaps: Int = 0,
+    @SerialName("max_segments") val maxSegments: Int? = null,
+    @SerialName("time_unit") val timeUnit: String = "",
+    @SerialName("tag_type") val tagType: String = "",
+    @SerialName("playback_routes") val playbackRoutes: List<String> = emptyList(),
     val write: Boolean = false,
 )

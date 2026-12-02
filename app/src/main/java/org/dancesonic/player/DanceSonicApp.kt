@@ -41,6 +41,7 @@ import org.dancesonic.player.data.PlaylistRepository
 import org.dancesonic.player.data.PreludeEdits
 import org.dancesonic.player.data.RhythmTaps
 import org.dancesonic.player.data.Scrobbles
+import org.dancesonic.player.data.StepTaps
 import org.dancesonic.player.data.SyncStateStore
 import org.dancesonic.player.data.SyncTimings
 import org.dancesonic.player.data.TrackRefreshThrottle
@@ -57,6 +58,7 @@ import org.dancesonic.player.playback.DownloadSettings
 import org.dancesonic.player.playback.DownloadSettingsStore
 import org.dancesonic.player.playback.OfflineDownloads
 import org.dancesonic.player.playback.PlaybackEvents
+import org.dancesonic.player.playback.PlaybackRouteReader
 import org.dancesonic.player.playback.PlaybackSettings
 import org.dancesonic.player.playback.PlaybackSettingsSource
 import org.dancesonic.player.playback.PlaybackSettingsStore
@@ -276,6 +278,12 @@ class AppContainer(
 
     /** Rhythm patterns and tap sessions on DanceBrainz (#174). Saved sessions go out through [edits]' queue. */
     val rhythmTaps = RhythmTaps(database, danceBrainzTokens, { currentDanceBrainzUrl }, flush = { edits.flush() })
+
+    /** Dance step tap sessions on DanceBrainz (#178). Saved sessions go out through [edits]' queue. */
+    val stepTaps = StepTaps(database, danceBrainzTokens, { currentDanceBrainzUrl }, flush = { edits.flush() })
+
+    /** How the phone plays sound right now, stored with a dance step session. */
+    val playbackRoute = PlaybackRouteReader(context)
 
     /** Chapter marks changed on DanceBrainz. Sent at once; a failed send is shown, not queued. */
     val chapters = ChapterEdits(database, danceBrainzTokens, { currentDanceBrainzUrl })

@@ -11,6 +11,7 @@ import org.dancesonic.player.dance.DanceBrainzCredential
 import org.dancesonic.player.dance.DanceBrainzException
 import org.dancesonic.player.dance.DanceBrainzRatingsClient
 import org.dancesonic.player.dance.DanceBrainzRhythmClient
+import org.dancesonic.player.dance.DanceBrainzStepClient
 import org.dancesonic.player.dance.DanceBrainzTagsClient
 import org.dancesonic.player.dance.DanceBrainzTokenStore
 import org.dancesonic.player.dance.DanceSuggestion
@@ -53,6 +54,7 @@ data class DanceBrainzClients(
     val ratings: DanceBrainzRatingsClient,
     val tags: DanceBrainzTagsClient,
     val rhythm: DanceBrainzRhythmClient,
+    val steps: DanceBrainzStepClient,
 )
 
 /**
@@ -65,7 +67,12 @@ class DanceBrainzEdits(
     private val tokens: DanceBrainzTokenStore,
     private val baseUrl: () -> HttpUrl,
     private val newClients: (HttpUrl) -> DanceBrainzClients = {
-        DanceBrainzClients(DanceBrainzRatingsClient(it), DanceBrainzTagsClient(it), DanceBrainzRhythmClient(it))
+        DanceBrainzClients(
+            DanceBrainzRatingsClient(it),
+            DanceBrainzTagsClient(it),
+            DanceBrainzRhythmClient(it),
+            DanceBrainzStepClient(it),
+        )
     },
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
@@ -275,7 +282,28 @@ private class EditSender(
             EditKind.DANCE_REMOVE -> sendRemove(edit)
             EditKind.METER -> sendMeter(edit)
             EditKind.RHYTHM_SESSION -> sendRhythm(edit)
+            EditKind.STEP_SESSION -> sendSteps(edit)
         }
+    }
+
+    /**
+     * Adds a dance step tap session. As for rhythm taps, a refusal of its content is final and marked as a conflict
+     * with the reason; without an answer it stays queued. Step taps are never moderated.
+     */
+    private suspend fun sendSteps(edit: EditEntity) {
+        val draft = edit.payload?.let(DanceBrainzStepClient::decodeSession)
+        if (draft == null) {
+            refuse(edit, STEPS_UNREADABLE)
+            return
+        }
+        try {
+            clients.steps.add(edit.mbid, draft, credential)
+        } catch (e: DanceBrainzException) {
+            if (e.httpCode !in FINAL_REFUSALS) throw e
+            refuse(edit, e.message ?: STEPS_REFUSED)
+            return
+        }
+        queue.delete(edit.id)
     }
 
     /**
@@ -396,6 +424,8 @@ private class EditSender(
         val FINAL_REFUSALS = setOf(400, 404, 413, 415, 422)
         const val RHYTHM_UNREADABLE = "These rhythm taps could not be read back on this phone. Dismiss them."
         const val RHYTHM_REFUSED = "DanceBrainz refused these rhythm taps."
+        const val STEPS_UNREADABLE = "These dance step taps could not be read back on this phone. Dismiss them."
+        const val STEPS_REFUSED = "DanceBrainz refused these dance step taps."
         const val NAME_SEPARATOR = "\n"
         const val METER_GONE = "DanceBrainz no longer has this meter. Dismiss this and choose the meter again."
         const val CONFLICT =

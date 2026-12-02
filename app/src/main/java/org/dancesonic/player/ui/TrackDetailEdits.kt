@@ -376,6 +376,7 @@ internal fun changeLine(change: EditEntity): String =
         EditKind.SHOES -> change.value?.let { "Shoes rating $it" } ?: "Clear shoes rating"
         EditKind.METER -> "Meter ${meterChangeLabel(change)}"
         EditKind.RHYTHM_SESSION -> "Rhythm taps"
+        EditKind.STEP_SESSION -> "Dance step taps"
         else -> "Change"
     }
 
