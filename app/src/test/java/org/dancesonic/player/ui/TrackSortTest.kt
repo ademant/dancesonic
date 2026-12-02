@@ -1,5 +1,6 @@
 package org.dancesonic.player.ui
 
+import org.dancesonic.player.data.ShoesView
 import org.dancesonic.player.data.db.TrackEntity
 import org.dancesonic.player.data.db.TrackWithTempo
 import org.junit.Assert.assertEquals
@@ -10,6 +11,9 @@ class TrackSortTest {
     private fun row(
         id: String,
         durationSec: Int?,
+        bpm: Int? = null,
+        userBpm: Int? = null,
+        mbid: String? = null,
     ) = TrackWithTempo(
         track =
             TrackEntity(
@@ -19,10 +23,12 @@ class TrackSortTest {
                 title = id,
                 trackNumber = null,
                 durationSec = durationSec,
-                mbid = null,
+                mbid = mbid,
                 syncedAt = 0,
+                bpm = bpm,
+                userBpm = userBpm,
             ),
-        tempoBpm = null,
+        tempoBpm = userBpm ?: bpm,
     )
 
     private val tracks =
@@ -58,6 +64,62 @@ class TrackSortTest {
         val desc = ids(sortTracks(tracks, TrackSort.LENGTH_DESC))
         assertTrue(asc.indexOf("a") < asc.indexOf("d"))
         assertTrue(desc.indexOf("a") < desc.indexOf("d"))
+    }
+
+    @Test
+    fun `BPM ascending uses the listener's own tempo and puts unknown tempos last`() {
+        val tempos =
+            listOf(
+                row("server", 200, bpm = 120),
+                row("mine", 200, bpm = 90, userBpm = 180),
+                row("unknown", 200),
+                row("fast", 200, bpm = 150),
+                row("slow", 200, bpm = 90),
+            )
+
+        assertEquals(
+            listOf("slow", "server", "fast", "mine", "unknown"),
+            ids(sortTracks(tempos, TrackSort.BPM_ASC)),
+        )
+    }
+
+    @Test
+    fun `BPM descending uses the listener's own tempo and puts unknown tempos last`() {
+        val tempos =
+            listOf(
+                row("server", 200, bpm = 120),
+                row("mine", 200, bpm = 90, userBpm = 180),
+                row("unknown", 200),
+                row("fast", 200, bpm = 150),
+                row("slow", 200, bpm = 90),
+            )
+
+        assertEquals(
+            listOf("mine", "fast", "server", "slow", "unknown"),
+            ids(sortTracks(tempos, TrackSort.BPM_DESC)),
+        )
+    }
+
+    @Test
+    fun `shoes puts the highest rating first, prefers the listener's own and leaves unrated tracks last`() {
+        val rated =
+            listOf(
+                row("median", 200, mbid = "m1"),
+                row("mine", 200, mbid = "m2"),
+                row("both", 200, mbid = "m3"),
+                row("unrated", 200, mbid = "m4"),
+            )
+        val shoes =
+            mapOf(
+                "m1" to ShoesView(null, 2.0, 4, false, null),
+                "m2" to ShoesView(5, 1.0, 1, false, null),
+                "m3" to ShoesView(3, 4.0, 9, false, null),
+            )
+
+        assertEquals(
+            listOf("mine", "both", "median", "unrated"),
+            ids(sortTracks(rated, TrackSort.SHOES, shoes = shoes)),
+        )
     }
 
     @Test
