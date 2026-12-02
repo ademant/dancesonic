@@ -58,6 +58,18 @@ class PlaybackSettingsStoreTest {
         }
 
     @Test
+    fun `the dance step tap field is hidden by default and a shown field is read back`() =
+        runBlocking {
+            store.settings.test {
+                assertFalse(awaitItem().showStepTaps)
+            }
+            store.save(PlaybackSettings(showStepTaps = true))
+            store.settings.test {
+                assertTrue(awaitItem().showStepTaps)
+            }
+        }
+
+    @Test
     fun `a tap target is saved without asking the player to retime the track`() =
         runBlocking {
             // An isolated store: the app's collector would otherwise consume the flag as soon as it is saved.

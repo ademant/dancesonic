@@ -39,6 +39,11 @@ data class PlaybackSettings(
      * what is shown: a saved personal BPM stays stored, synced, and listed in the track facts.
      */
     val showTapBpm: Boolean = true,
+    /**
+     * Whether the player shows the field for tapping dance steps to DanceBrainz for research (#178). Off by default:
+     * it is for contributors.
+     */
+    val showStepTaps: Boolean = false,
 )
 
 /** Rules for the speed and volume of one track. Pure, so they are tested without Android. */
@@ -126,6 +131,7 @@ class PlaybackSettingsStore(
                 keepTempoForNextTrack = prefs[KEEP_TEMPO] ?: true,
                 showRhythmTaps = prefs[SHOW_RHYTHM_TAPS] ?: false,
                 showTapBpm = prefs[SHOW_TAP_BPM] ?: true,
+                showStepTaps = prefs[SHOW_STEP_TAPS] ?: false,
             )
         }
 
@@ -138,6 +144,7 @@ class PlaybackSettingsStore(
             prefs[KEEP_TEMPO] = settings.keepTempoForNextTrack
             prefs[SHOW_RHYTHM_TAPS] = settings.showRhythmTaps
             prefs[SHOW_TAP_BPM] = settings.showTapBpm
+            prefs[SHOW_STEP_TAPS] = settings.showStepTaps
         }
     }
 
@@ -158,5 +165,6 @@ class PlaybackSettingsStore(
         val KEEP_TEMPO = booleanPreferencesKey("playback_keep_tempo")
         val SHOW_RHYTHM_TAPS = booleanPreferencesKey("player_show_rhythm_taps")
         val SHOW_TAP_BPM = booleanPreferencesKey("player_show_tap_bpm")
+        val SHOW_STEP_TAPS = booleanPreferencesKey("player_show_step_taps")
     }
 }

@@ -33,6 +33,9 @@ class PlaybackSettingsViewModel(
     /** Shows or hides the BPM tap field in the player. A saved personal BPM is kept. */
     fun setShowTapBpm(show: Boolean) = update(applyToPlayback = false) { it.copy(showTapBpm = show) }
 
+    /** Shows or hides the dance step tap field in the player. Playback itself is not affected. */
+    fun setShowStepTaps(show: Boolean) = update(applyToPlayback = false) { it.copy(showStepTaps = show) }
+
     /**
      * Uses [bpm] as the playback target and switches to BPM mode without retiming the track now playing. A tap is a
      * measurement of the beat the listener hears, not a request to change the current speed.

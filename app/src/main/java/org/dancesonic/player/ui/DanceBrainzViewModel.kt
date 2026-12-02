@@ -154,6 +154,7 @@ class DanceBrainzViewModel(
             val unsent = container.edits.forgetAccount()
             container.preludes.forgetAccount()
             container.rhythmTaps.forgetAccount()
+            container.stepTaps.forgetAccount()
             container.danceBrainzTokens.clear()
             _state.value =
                 DanceBrainzUiState(

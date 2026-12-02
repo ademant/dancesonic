@@ -265,15 +265,31 @@ private fun PatternTokens(
     }
 }
 
+/** What a tap target says: while tapping is possible ([active]), while it is not ([idle]), and to TalkBack. */
+internal data class TapTargetLabels(
+    val active: String,
+    val idle: String,
+    val description: String,
+)
+
+private val RHYTHM_TARGET_LABELS =
+    TapTargetLabels(
+        active = "Tap the rhythm · hold for m",
+        idle = "Play the tune to tap its rhythm",
+        description = RHYTHM_TAP_DESCRIPTION,
+    )
+
 /**
- * The large press target. A press reads the position when the finger goes down and reports how long it stayed
- * down when it comes up; a press the sheet takes over for scrolling is dropped.
+ * The large press target, shared by the rhythm and dance step fields. A press reads the position when the finger
+ * goes down and reports how long it stayed down when it comes up; a press the sheet takes over for scrolling is
+ * dropped.
  */
 @Composable
 internal fun RhythmTapTarget(
     enabled: Boolean,
     positionNow: () -> Long?,
     onTap: (atMs: Long, holdMs: Long) -> Unit,
+    labels: TapTargetLabels = RHYTHM_TARGET_LABELS,
 ) {
     val currentOnTap by rememberUpdatedState(onTap)
     val currentPosition by rememberUpdatedState(positionNow)
@@ -291,7 +307,7 @@ internal fun RhythmTapTarget(
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = TAP_TARGET_HEIGHT)
-                .semantics { contentDescription = RHYTHM_TAP_DESCRIPTION }
+                .semantics { contentDescription = labels.description }
                 .pointerInput(Unit) {
                     awaitEachGesture {
                         val down = awaitFirstDown()
@@ -305,7 +321,7 @@ internal fun RhythmTapTarget(
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(
-                if (enabled) "Tap the rhythm · hold for m" else "Play the tune to tap its rhythm",
+                if (enabled) labels.active else labels.idle,
                 modifier = Modifier.padding(16.dp),
             )
         }

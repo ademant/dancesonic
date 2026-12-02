@@ -9,6 +9,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.dancesonic.player.dance.DanceBrainzCapabilitiesClient
 import org.dancesonic.player.dance.DanceBrainzRatingsClient
 import org.dancesonic.player.dance.DanceBrainzRhythmClient
+import org.dancesonic.player.dance.DanceBrainzStepClient
 import org.dancesonic.player.dance.DanceBrainzTagsClient
 import org.dancesonic.player.dance.RhythmSegment
 import org.dancesonic.player.dance.RhythmTap
@@ -72,6 +73,7 @@ class RhythmTapsTest {
                         DanceBrainzRatingsClient(it, server.plain),
                         DanceBrainzTagsClient(it, server.plain),
                         DanceBrainzRhythmClient(it, server.plain),
+                        DanceBrainzStepClient(it, server.plain),
                     )
                 },
                 clock = { now },

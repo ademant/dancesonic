@@ -62,7 +62,10 @@ internal fun connectionSummary(
     return "Connected $how$plain"
 }
 
-/** The tempo mode with its value, ReplayGain, a hidden BPM tap field, and the rhythm tap field when it is shown. */
+/**
+ * The tempo mode with its value, ReplayGain, a hidden BPM tap field, and the rhythm and dance step tap fields when
+ * they are shown.
+ */
 internal fun playbackSummary(settings: PlaybackSettings): String {
     val tempo =
         when (settings.tempoMode) {
@@ -72,7 +75,8 @@ internal fun playbackSummary(settings: PlaybackSettings): String {
     val gain = if (settings.replayGain) "ReplayGain on" else "ReplayGain off"
     val tapBpm = if (settings.showTapBpm) "" else ", BPM tapping off"
     val rhythm = if (settings.showRhythmTaps) ", rhythm tapping on" else ""
-    return "$tempo, $gain$tapBpm$rhythm"
+    val steps = if (settings.showStepTaps) ", step tapping on" else ""
+    return "$tempo, $gain$tapBpm$rhythm$steps"
 }
 
 /** How many kept tracks are on the phone, and whether downloads wait. */
