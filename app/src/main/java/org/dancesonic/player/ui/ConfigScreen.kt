@@ -304,6 +304,17 @@ private fun PlaybackSection(playbackVm: PlaybackSettingsViewModel) {
             style = MaterialTheme.typography.bodySmall,
         )
         Row(
+            Modifier.fillMaxWidth().clickable { playbackVm.setShowTapBpm(!settings.showTapBpm) },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(checked = settings.showTapBpm, onCheckedChange = null)
+            Text("Show the BPM tap field in the player")
+        }
+        Text(
+            "Tap along to measure your own BPM for a track. Hiding the field keeps a BPM you saved.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Row(
             Modifier.fillMaxWidth().clickable { playbackVm.setShowRhythmTaps(!settings.showRhythmTaps) },
             verticalAlignment = Alignment.CenterVertically,
         ) {

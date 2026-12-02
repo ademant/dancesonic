@@ -63,6 +63,10 @@ class ConfigSummariesTest {
             "Tempo 1.00x, ReplayGain off, rhythm tapping on",
             playbackSummary(PlaybackSettings(showRhythmTaps = true)),
         )
+        assertEquals(
+            "Tempo 1.00x, ReplayGain off, BPM tapping off",
+            playbackSummary(PlaybackSettings(showTapBpm = false)),
+        )
     }
 
     @Test

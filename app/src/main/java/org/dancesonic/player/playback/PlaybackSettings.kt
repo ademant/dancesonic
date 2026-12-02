@@ -34,6 +34,11 @@ data class PlaybackSettings(
      * contributors.
      */
     val showRhythmTaps: Boolean = false,
+    /**
+     * Whether the player shows the field for tapping a track's tempo (#173). On by default. Hiding it changes only
+     * what is shown: a saved personal BPM stays stored, synced, and listed in the track facts.
+     */
+    val showTapBpm: Boolean = true,
 )
 
 /** Rules for the speed and volume of one track. Pure, so they are tested without Android. */
@@ -120,6 +125,7 @@ class PlaybackSettingsStore(
                         .coerceIn(PlaybackMath.MIN_TARGET_BPM, PlaybackMath.MAX_TARGET_BPM),
                 keepTempoForNextTrack = prefs[KEEP_TEMPO] ?: true,
                 showRhythmTaps = prefs[SHOW_RHYTHM_TAPS] ?: false,
+                showTapBpm = prefs[SHOW_TAP_BPM] ?: true,
             )
         }
 
@@ -131,6 +137,7 @@ class PlaybackSettingsStore(
             prefs[TARGET_BPM] = settings.targetBpm
             prefs[KEEP_TEMPO] = settings.keepTempoForNextTrack
             prefs[SHOW_RHYTHM_TAPS] = settings.showRhythmTaps
+            prefs[SHOW_TAP_BPM] = settings.showTapBpm
         }
     }
 
@@ -150,5 +157,6 @@ class PlaybackSettingsStore(
         val TARGET_BPM = intPreferencesKey("playback_target_bpm")
         val KEEP_TEMPO = booleanPreferencesKey("playback_keep_tempo")
         val SHOW_RHYTHM_TAPS = booleanPreferencesKey("player_show_rhythm_taps")
+        val SHOW_TAP_BPM = booleanPreferencesKey("player_show_tap_bpm")
     }
 }

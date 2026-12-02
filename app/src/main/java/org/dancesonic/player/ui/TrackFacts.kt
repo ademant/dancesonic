@@ -190,6 +190,36 @@ internal fun TrackPreviewDialog(
 }
 
 /**
+ * The header of the expanded player. The BPM tap area is shown only when [showTapBpm] is on (#173); hiding it keeps
+ * a saved personal BPM.
+ */
+@Composable
+internal fun NowPlayingHeader(
+    detail: TrackDetail,
+    libraryVm: LibraryViewModel,
+    playbackVm: PlaybackSettingsViewModel,
+    showTapBpm: Boolean,
+) {
+    TrackHeader(
+        detail = detail,
+        libraryVm = libraryVm,
+        coverSize = SHEET_COVER,
+        tapBpm =
+            if (showTapBpm) {
+                TapBpmActions(
+                    onSet = { estimate ->
+                        playbackVm.applyTappedBpm(estimate.bpm)
+                        libraryVm.setPersonalBpm(detail.track.id, estimate)
+                    },
+                    onClear = { libraryVm.clearPersonalBpm(detail.track.id) },
+                )
+            } else {
+                null
+            },
+    )
+}
+
+/**
  * The expanded player: the track now playing, opened from the player bar. Swipe down closes it; playback goes on.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -218,19 +248,7 @@ internal fun NowPlayingSheet(
                     if (current == null) {
                         Text("Nothing playing")
                     } else {
-                        TrackHeader(
-                            detail = current,
-                            libraryVm = libraryVm,
-                            coverSize = SHEET_COVER,
-                            tapBpm =
-                                TapBpmActions(
-                                    onSet = { estimate ->
-                                        playbackVm.applyTappedBpm(estimate.bpm)
-                                        libraryVm.setPersonalBpm(current.track.id, estimate)
-                                    },
-                                    onClear = { libraryVm.clearPersonalBpm(current.track.id) },
-                                ),
-                        )
+                        NowPlayingHeader(current, libraryVm, playbackVm, showTapBpm = settings.showTapBpm)
                         TrackFacts(current)
                         TrackEntries(current, libraryVm)
                         SeekBar(
