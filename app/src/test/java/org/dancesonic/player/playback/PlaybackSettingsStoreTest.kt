@@ -46,6 +46,18 @@ class PlaybackSettingsStoreTest {
         }
 
     @Test
+    fun `the BPM tap field is shown by default and a hidden field is read back`() =
+        runBlocking {
+            store.settings.test {
+                assertTrue(awaitItem().showTapBpm)
+            }
+            store.save(PlaybackSettings(showTapBpm = false))
+            store.settings.test {
+                assertFalse(awaitItem().showTapBpm)
+            }
+        }
+
+    @Test
     fun `a tap target is saved without asking the player to retime the track`() =
         runBlocking {
             // An isolated store: the app's collector would otherwise consume the flag as soon as it is saved.
