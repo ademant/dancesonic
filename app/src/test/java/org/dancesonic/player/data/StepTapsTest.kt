@@ -103,8 +103,8 @@ class StepTapsTest {
 
     @Test
     fun `refresh reads the support, the recording's dances and the own sessions`() {
-        server.enqueue(json(CAPABILITIES))
         server.enqueue(json(DANCE_TAGS))
+        server.enqueue(json(CAPABILITIES))
         server.enqueue(json(SESSIONS))
         val repo = steps()
 
@@ -135,8 +135,8 @@ class StepTapsTest {
 
     @Test
     fun `without a sign-in the own sessions are not read`() {
-        server.enqueue(json(CAPABILITIES))
         server.enqueue(json(DANCE_TAGS))
+        server.enqueue(json(CAPABILITIES))
         val repo = steps(token = null)
 
         runBlocking { repo.refresh(mbid) }
@@ -187,19 +187,49 @@ class StepTapsTest {
 
     @Test
     fun `a server without step taps is marked as such`() {
+        server.enqueue(json(DANCE_TAGS))
         server.enqueue(json("""{"service":"dancebrainz"}"""))
         val repo = steps()
 
         runBlocking { repo.refresh(mbid) }
 
         assertEquals(StepSupport.Unsupported, repo.support.value)
-        assertEquals(1, server.server.requestCount)
+        assertEquals(2, server.server.requestCount)
+    }
+
+    @Test
+    fun `a track's dance is read first and without the credential, so a failed support check keeps it`() {
+        server.enqueue(json(DANCE_TAGS))
+        server.enqueue(json("""{"error":{"code":"x","message":"x"}}""", code = 503))
+        val repo = steps()
+        assertTrue(runBlocking { repo.observeLabels(mbid).first() }.waitingForDances)
+
+        val failed = runCatching { runBlocking { repo.refresh(mbid) } }
+
+        assertTrue(failed.isFailure)
+        val labels = runBlocking { repo.observeLabels(mbid).first() }
+        assertEquals("An Dro", labels.danceAt(0))
+        assertNull(server.server.takeRequest().headers["Authorization"])
+    }
+
+    @Test
+    fun `reading the dances again labels a track whose first read failed`() {
+        server.enqueue(MockResponse.Builder().code(503).build())
+        server.enqueue(json(DANCE_TAGS))
+        val repo = steps()
+        runCatching { runBlocking { repo.refresh(mbid) } }
+        assertTrue(runBlocking { repo.observeLabels(mbid).first() }.waitingForDances)
+
+        runBlocking { repo.readDances(mbid) }
+
+        val labels = runBlocking { repo.observeLabels(mbid).first() }
+        assertEquals(listOf(StepSegment(0, 42)), labels.split(draft.taps).segments)
     }
 
     @Test
     fun `deleting removes the session from the list, and signing out forgets the rest`() {
-        server.enqueue(json(CAPABILITIES))
         server.enqueue(json(DANCE_TAGS))
+        server.enqueue(json(CAPABILITIES))
         server.enqueue(json(SESSIONS))
         server.enqueue(MockResponse.Builder().code(204).build())
         server.enqueue(json("""{"mbid":"$mbid","sessions":[]}"""))
