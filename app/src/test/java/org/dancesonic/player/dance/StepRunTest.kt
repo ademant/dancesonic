@@ -102,6 +102,16 @@ class StepRunTest {
     }
 
     @Test
+    fun `without chapters the dance waits for the recording's tags to be read`() {
+        val unread = StepLabels(emptyList(), emptyList(), dancesRead = false)
+
+        assertTrue(unread.waitingForDances)
+        assertEquals(1, unread.split(taps(1_000)).unlabeled)
+        assertFalse(StepLabels(listOf(anDro), emptyList(), dancesRead = false).waitingForDances)
+        assertFalse(StepLabels(emptyList(), emptyList(), dancesRead = true).waitingForDances)
+    }
+
+    @Test
     fun `the dance at a position follows the chapters`() {
         val intro = DanceSpan(startMs = 0, danceTagId = null, danceName = null)
         val labels = StepLabels(listOf(intro, hanterDro), listOf(DanceTag(42, "An Dro")))

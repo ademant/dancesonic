@@ -71,6 +71,13 @@ class StepTapUiTest {
     }
 
     @Test
+    fun `a dance not read yet says so instead of asking for chapters`() {
+        composeRule.setContent { MaterialTheme { StepDanceLine(dance = null, waiting = true) } }
+
+        composeRule.onNodeWithText(DANCE_NOT_READ_YET).assertIsDisplayed()
+    }
+
+    @Test
     fun `the dance at the playing position is named`() {
         composeRule.setContent { MaterialTheme { StepDanceLine(dance = "Hanter Dro") } }
 

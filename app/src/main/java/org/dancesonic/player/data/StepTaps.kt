@@ -90,17 +90,20 @@ class StepTaps(
             StepLabels(
                 spans = rows.map { DanceSpan(it.startMs, it.danceTagId, it.danceName) },
                 recordingDances = dances[mbid].orEmpty(),
+                dancesRead = mbid in dances,
             )
         }
 
     /**
-     * Asks the server what it supports, then reads the dance tags of [mbid] and, when signed in, the account's
+     * Reads the dance tags of [mbid], asks the server what it supports and, when signed in, reads the account's
      * sessions of it. Throws [DanceBrainzException] when the server cannot be reached; what was read stays.
      */
     suspend fun refresh(mbid: String) {
         val url = baseUrl()
         if (supportOf != url) _support.value = StepSupport.Unknown
         val clients = newClients(url)
+        // First, as the field needs them even before the server's support is known.
+        readDances(clients, mbid)
         val capability =
             try {
                 clients.capabilities.stepTaps()
@@ -115,12 +118,14 @@ class StepTaps(
             return
         }
         _support.value = StepSupport.Supported(capability)
-        val credential = tokens.credential.first()
-        val dances =
-            clients.tags.currentDances(mbid, credential).map { DanceTag(it.tagId, it.name) }
-        recordingDances.update { it + (mbid to dances) }
-        if (credential != null) readSessions(clients, mbid)
+        if (tokens.credential.first() != null) readSessions(clients, mbid)
     }
+
+    /**
+     * Reads the dance tags of [mbid] again, for a recording without chapters whose dance could not be read when the
+     * field opened. Throws [DanceBrainzException] when the server cannot be reached.
+     */
+    suspend fun readDances(mbid: String) = readDances(newClients(baseUrl()), mbid)
 
     /**
      * Queues [draft] for [mbid] and tries to send it at once. The session list is read again after a send, so the
@@ -174,6 +179,15 @@ class StepTaps(
     private fun markUnsupported(url: HttpUrl) {
         supportOf = url
         _support.value = StepSupport.Unsupported
+    }
+
+    /** The tags are public, so they are read without the account's credential: one less way for the read to fail. */
+    private suspend fun readDances(
+        clients: StepClients,
+        mbid: String,
+    ) {
+        val dances = clients.tags.currentDances(mbid, credential = null).map { DanceTag(it.tagId, it.name) }
+        recordingDances.update { it + (mbid to dances) }
     }
 
     private suspend fun readSessions(

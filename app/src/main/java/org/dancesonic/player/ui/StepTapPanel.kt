@@ -87,7 +87,8 @@ internal fun StepTapPanel(
         if (blocked != null) {
             Text(blocked, style = MaterialTheme.typography.bodySmall)
         } else {
-            StepTapControls(tune, labels.danceAt(tune.positionMs), playing, positionNow, vm)
+            val dance = StepDance(labels.danceAt(tune.positionMs), labels.waitingForDances)
+            StepTapControls(tune, dance, playing, positionNow, vm)
         }
         message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         StepSessionList(sessions, onDelete = { vm.delete(mbid, it) })
@@ -98,7 +99,7 @@ internal fun StepTapPanel(
 @Composable
 private fun StepTapControls(
     tune: StepTune,
-    dance: String?,
+    dance: StepDance,
     playing: Boolean,
     positionNow: () -> Long?,
     vm: StepTapViewModel,
@@ -109,7 +110,7 @@ private fun StepTapControls(
         Text("${other.run.taps.size} unsaved step taps for ${other.title}.", style = MaterialTheme.typography.bodySmall)
         StepSaveRow(onSave = vm::save, onDiscard = vm::discard)
     }
-    StepDanceLine(dance)
+    StepDanceLine(dance.name, dance.waiting)
     StepTapTarget(
         enabled = playing,
         positionNow = positionNow,
@@ -128,11 +129,26 @@ private fun StepTapControls(
     if (count > 0) StepSaveRow(onSave = vm::save, onDiscard = vm::discard)
 }
 
+/** The dance at the playing position, or null; [waiting] is true while the track's dance tags are not read. */
+internal data class StepDance(
+    val name: String?,
+    val waiting: Boolean,
+)
+
 /** The dance at the playing position, or a warning that taps here have no dance and are not sent. */
 @Composable
-internal fun StepDanceLine(dance: String?) {
+internal fun StepDanceLine(
+    dance: String?,
+    waiting: Boolean = false,
+) {
+    val text =
+        when {
+            dance != null -> "Dance here: $dance"
+            waiting -> DANCE_NOT_READ_YET
+            else -> NO_DANCE_HERE
+        }
     Text(
-        dance?.let { "Dance here: $it" } ?: NO_DANCE_HERE,
+        text,
         style = MaterialTheme.typography.bodySmall,
         color = if (dance == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
     )
@@ -201,6 +217,9 @@ internal fun stepSessionLine(session: StepSessionSummary): String {
     val date = session.createdAtMs?.let { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(it)) }
     return listOfNotNull(dances, "${session.tapCount} taps", date).joinToString(" · ")
 }
+
+internal const val DANCE_NOT_READ_YET =
+    "This track's dance has not been read from DanceBrainz yet. Tap on; Save reads it again."
 
 internal const val NO_DANCE_HERE =
     "No dance is known for this part. Mark a chapter and set its dance above; taps here are not sent."

@@ -108,7 +108,8 @@ class StepTapViewModel(
     fun save() {
         val state = _run.value ?: return
         viewModelScope.launch {
-            val split = steps.observeLabels(state.mbid).first().split(state.run.taps)
+            val labels = labelsForSave(state.mbid) ?: return@launch
+            val split = labels.split(state.run.taps)
             val limit = maxSegments()
             when {
                 split.taps.isEmpty() -> {
@@ -140,6 +141,22 @@ class StepTapViewModel(
                     e.message
                 }
         }
+    }
+
+    /**
+     * The labels to split a run with. A recording without chapters takes its dance from its tags; when they could not
+     * be read on opening, they are read now. Null, with a message, when that fails again.
+     */
+    private suspend fun labelsForSave(mbid: String): StepLabels? {
+        val labels = steps.observeLabels(mbid).first()
+        if (!labels.waitingForDances) return labels
+        try {
+            steps.readDances(mbid)
+        } catch (e: DanceBrainzException) {
+            _message.value = "$DANCE_NOT_READ ${e.message.orEmpty()}".trim()
+            return null
+        }
+        return steps.observeLabels(mbid).first()
     }
 
     /** Throws the run away. */
@@ -179,6 +196,7 @@ class StepTapViewModel(
         /** The limits of DanceBrainz #351, used offline before the server was asked. The server checks them again. */
         const val DEFAULT_MAX_TAPS = 2000
         const val DEFAULT_MAX_SEGMENTS = 50
+        const val DANCE_NOT_READ = "Could not read this track's dance from DanceBrainz. Your taps are kept; save again."
         const val NO_DANCE =
             "None of these taps lies in a part with a known dance. Set the dance of the chapters, then tap again."
     }

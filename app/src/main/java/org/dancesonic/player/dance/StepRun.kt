@@ -69,8 +69,13 @@ data class StepSplit(
 data class StepLabels(
     val spans: List<DanceSpan>,
     val recordingDances: List<DanceTag>,
+    /** Whether [recordingDances] were read from the server. They are not stored, so they can be missing offline. */
+    val dancesRead: Boolean = true,
 ) {
     private val sorted = spans.sortedBy { it.startMs }
+
+    /** True when the dance can only come from the recording's dance tags, and those have not been read yet. */
+    val waitingForDances: Boolean get() = sorted.isEmpty() && !dancesRead
 
     /** The recording's one dance when it has no chapters, or null (none, or several to choose from). */
     private val onlyDance: DanceTag? =
