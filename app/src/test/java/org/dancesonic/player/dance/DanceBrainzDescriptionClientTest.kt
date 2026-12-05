@@ -5,6 +5,7 @@ import mockwebserver3.MockResponse
 import org.dancesonic.player.testsupport.TestSubsonicServer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -51,6 +52,18 @@ class DanceBrainzDescriptionClientTest {
             val client = DanceBrainzDescriptionClient(server.server.url("/"), server.plain)
 
             assertFalse(runBlocking { client.hasDescription(mbid) })
+        }
+    }
+
+    @Test
+    fun `a held recording without a description answers 204, which is a plain no`() {
+        TestSubsonicServer().use { server ->
+            server.enqueue(MockResponse.Builder().code(204).build())
+            server.enqueue(MockResponse.Builder().code(204).build())
+            val client = DanceBrainzDescriptionClient(server.server.url("/"), server.plain)
+
+            assertFalse(runBlocking { client.hasDescription(mbid) })
+            assertNull(runBlocking { client.descriptionText(mbid) })
         }
     }
 
