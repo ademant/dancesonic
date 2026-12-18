@@ -38,6 +38,7 @@ import org.dancesonic.player.dance.DanceBrainzDescriptionClient
 import org.dancesonic.player.dance.DanceBrainzException
 import org.dancesonic.player.dance.DanceSuggestion
 import org.dancesonic.player.dance.MeterValue
+import org.dancesonic.player.data.DanceScope
 import org.dancesonic.player.data.MeterView
 import org.dancesonic.player.data.ShoesView
 import org.dancesonic.player.data.TrackDetail
@@ -607,9 +608,10 @@ class LibraryViewModel(
             .artists()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyList())
 
-    val danceTypes =
+    /** The library's dances, top dances first, each with its parts (#182). */
+    val danceTree =
         container.library
-            .danceTypes()
+            .danceTree()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyList())
 
     /** The waveform of the track now playing, for the seek bar. Null while there is none. */
@@ -666,7 +668,7 @@ class LibraryViewModel(
 
     fun tracks(albumId: String) = container.library.tracksWithTempo(albumId)
 
-    fun tracksForDance(danceType: String) = container.library.tracksForDanceWithTempo(danceType)
+    fun tracksForDances(scope: DanceScope) = container.library.tracksForDances(scope)
 
     /** Scroll positions of the library lists, kept while the app runs. */
     val scrolls = ListScrollMemory()

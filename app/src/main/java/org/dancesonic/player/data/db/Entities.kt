@@ -1,5 +1,6 @@
 package org.dancesonic.player.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -89,17 +90,36 @@ internal val TEMPO_RANGE = MIN_TEMPO_BPM..MAX_TEMPO_BPM
 private const val MIN_TEMPO_BPM = 1
 private const val MAX_TEMPO_BPM = 400
 
-/** DanceBrainz enrichment, keyed by recording MBID. One row per dance type a recording has. */
+/**
+ * DanceBrainz enrichment, keyed by recording MBID. One row per dance tag a recording has. Two tags with the same name
+ * in different branches of the tree, such as two dances' "ton simple", are two rows (#182).
+ */
 @Entity(
     tableName = "dance_metadata",
-    primaryKeys = ["mbid", "danceType"],
-    // The Dance view filters and counts by dance type; the primary key starts with the MBID (#138).
-    indices = [Index("danceType")],
+    primaryKeys = ["mbid", "danceType", "danceTagId"],
+    // The Dance view filters and counts by dance type and by tag; the primary key starts with the MBID (#138).
+    indices = [Index("danceType"), Index("danceTagId")],
 )
 data class DanceMetadataEntity(
     val mbid: String,
     val danceType: String,
     val fetchedAt: Long,
+    /** The DanceBrainz tag id, or [UNKNOWN_DANCE_TAG] for a row stored before ids were kept, until the next lookup. */
+    @ColumnInfo(defaultValue = "0") val danceTagId: Long = UNKNOWN_DANCE_TAG,
+)
+
+/** The [DanceMetadataEntity.danceTagId] of a dance whose tag id is not known yet. DanceBrainz ids start at 1. */
+const val UNKNOWN_DANCE_TAG = 0L
+
+/**
+ * One value of the DanceBrainz dance tree, as the lookups have shown it (#182). [parentId] is null for a top dance.
+ * Values are added as recordings are looked up; a value no track uses any longer is simply not shown.
+ */
+@Entity(tableName = "dance_tag", indices = [Index("parentId")])
+data class DanceTagEntity(
+    @PrimaryKey val id: Long,
+    val name: String,
+    val parentId: Long?,
 )
 
 /**

@@ -10,6 +10,8 @@ import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.RecordedRequest
 import org.dancesonic.player.dance.DanceMetadataSource
+import org.dancesonic.player.dance.DancePath
+import org.dancesonic.player.dance.DancePathItem
 import org.dancesonic.player.dance.NoDanceMetadataSource
 import org.dancesonic.player.dance.RecordingDance
 import org.dancesonic.player.data.db.DanceSonicDatabase
@@ -112,7 +114,11 @@ class LibraryRepositoryTest {
                     override suspend fun lookup(mbids: List<String>): Map<String, RecordingDance> =
                         if ("rec-mbid-1" in mbids) {
                             mapOf(
-                                "rec-mbid-1" to RecordingDance(listOf("Waltz")),
+                                "rec-mbid-1" to
+                                    RecordingDance(
+                                        listOf("Waltz"),
+                                        dances = listOf(DancePath(listOf(DancePathItem(7, "Waltz")))),
+                                    ),
                             )
                         } else {
                             emptyMap()
@@ -123,9 +129,9 @@ class LibraryRepositoryTest {
             val result = repo.sync(server.client)
 
             assertEquals(0, result.danceLookupsFailed)
-            val waltzTracks = repo.tracksForDance("Waltz").first()
-            assertEquals(listOf("s-1"), waltzTracks.map { it.id })
-            assertEquals(listOf("Waltz" to 1), repo.danceTypes().first().map { it.danceType to it.trackCount })
+            val waltzTracks = repo.tracksForDances(DanceScope(listOf(7), emptyList())).first()
+            assertEquals(listOf("s-1"), waltzTracks.map { it.track.id })
+            assertEquals(listOf("Waltz" to 1), repo.danceTree().first().map { it.name to it.allTrackIds.size })
         }
 
     @Test
@@ -143,7 +149,7 @@ class LibraryRepositoryTest {
 
             assertEquals(1, result.danceLookupsFailed)
             assertEquals(2, repo.tracks(listOf("s-1", "s-2")).size)
-            assertEquals(emptyList<String>(), repo.danceTypes().first().map { it.danceType })
+            assertEquals(emptyList<String>(), repo.danceTree().first().map { it.name })
         }
 
     @Test

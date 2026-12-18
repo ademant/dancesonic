@@ -26,7 +26,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -41,11 +40,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.dancesonic.player.data.ShoesView
 import org.dancesonic.player.data.db.AlbumEntity
 import org.dancesonic.player.data.db.ArtistEntity
-import org.dancesonic.player.data.db.DanceTypeCount
 import org.dancesonic.player.data.db.KeptKind
 import org.dancesonic.player.data.db.TrackWithTempo
 import org.dancesonic.player.playback.PlayerController
-import kotlin.random.Random
 
 /** Library hierarchy: Artist → Release → Track. Back navigates up one level. */
 @Composable
@@ -174,7 +171,7 @@ private fun AlbumList(
 
 @Composable
 @Suppress("LongParameterList") // Shared by the Library and Dance screens; each argument is used by a row.
-private fun TrackList(
+internal fun TrackList(
     tracks: List<TrackWithTempo>,
     onPlay: (Int) -> Unit,
     playlistVm: PlaylistViewModel,
@@ -223,97 +220,13 @@ private fun TrackList(
     }
 }
 
-@Composable
-@Suppress("LongParameterList") // One view model per section of the screen; the root is the only caller.
-fun DanceScreen(
-    vm: LibraryViewModel,
-    player: PlayerController,
-    playlistVm: PlaylistViewModel,
-    onOpenConfig: () -> Unit,
-    // Starts a list at an index as the new queue. A parameter so tests can see what Play and a row tap start.
-    play: (List<TrackWithTempo>, Int) -> Unit = player::play,
-) {
-    val danceTypes by vm.danceTypes.collectAsStateWithLifecycle()
-    val shoes by vm.shoes.collectAsStateWithLifecycle()
-    var danceType by rememberSaveable { mutableStateOf<String?>(null) }
-    BackHandler(enabled = danceType != null) { danceType = null }
-
-    var trackSort by rememberSaveable { mutableStateOf(TrackSort.ARTIST_TITLE) }
-    var shuffleSeed by rememberSaveable { mutableLongStateOf(0L) }
-    val selected = danceType
-    val crumbs =
-        buildList {
-            add(Crumb("Dance", current = selected == null) { danceType = null })
-            if (selected != null) add(Crumb(selected, current = true))
-        }
-    Column(Modifier.fillMaxSize()) {
-        TabHeader("Dance", onOpenConfig)
-        if (selected == null) {
-            if (danceTypes.isEmpty()) {
-                EmptyHint(
-                    "No dance metadata yet. Tracks appear here once they match a DanceBrainz recording.",
-                )
-            } else {
-                val listState = keptListState(vm, "dances")
-                val groups = remember(danceTypes) { groupByFirstLetter(danceTypes) { it.danceType } }
-                LetterGroupedList(
-                    groups = groups,
-                    listState = listState,
-                    sections = vm.danceSections,
-                    key = { it.danceType },
-                    row = { entry: DanceTypeCount ->
-                        ListRow(
-                            title = entry.danceType,
-                            subtitle = count(entry.trackCount, "track"),
-                            onClick = { danceType = entry.danceType },
-                        )
-                    },
-                )
-            }
-        } else {
-            key(selected) {
-                val tracks by remember(
-                    selected,
-                ) { vm.tracksForDance(selected) }.collectAsStateWithLifecycle(emptyList())
-                val shown =
-                    remember(tracks, trackSort, shuffleSeed, shoes) {
-                        sortTracks(tracks, trackSort, shuffleSeed, shoes)
-                    }
-                val listState = keptListState(vm, "dance:$selected")
-                ScrollToTopOnReorder(listState, order = trackSort to shuffleSeed)
-                // The header names the tab; the path, Play and the sort only appear once a dance is open.
-                DanceTracksBar(
-                    crumbs = crumbs,
-                    sort = trackSort,
-                    canPlay = shown.isNotEmpty(),
-                    onPlayAll = { play(shown, 0) },
-                    onSort = { option ->
-                        // Each pick of Randomize deals a new order.
-                        if (option == TrackSort.RANDOM) shuffleSeed = Random.nextLong()
-                        trackSort = option
-                    },
-                )
-                TrackList(
-                    tracks = shown,
-                    onPlay = { index -> play(shown, index) },
-                    playlistVm = playlistVm,
-                    libraryVm = vm,
-                    listState = listState,
-                    shoes = shoes,
-                    tabularDetails = true,
-                )
-            }
-        }
-    }
-}
-
 /**
  * Scrolls [listState] to the top when [order] changes, so the new first track, the one Play starts, is in view. The
  * list keeps its keyed rows in place on a reorder, which once left the top tracks scrolled out of sight. The first
  * composition does not scroll, so returning to a dance keeps the place it was left.
  */
 @Composable
-private fun ScrollToTopOnReorder(
+internal fun ScrollToTopOnReorder(
     listState: LazyListState,
     order: Any,
 ) {

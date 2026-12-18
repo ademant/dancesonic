@@ -61,6 +61,7 @@ class DanceBrainzClient internal constructor(
             recording.mbid to
                 RecordingDance(
                     danceTypes = recording.tags.filter { it.type == DANCE_TAG_TYPE }.map { it.name },
+                    dances = recording.tags.filter { it.type == DANCE_TAG_TYPE }.mapNotNull { it.toDancePath() },
                     chapters = recording.chapters.map { it.toDomain() },
                     chaptersVersion = recording.chaptersVersion,
                     rhythmTapsVersion = recording.rhythmTapsVersion,
@@ -224,11 +225,27 @@ internal data class ChapterDanceDto(
 internal data class TagDto(
     val type: String,
     val name: String,
+    @SerialName("tag_id") val tagId: Long? = null,
     val path: List<PathItemDto> = emptyList(),
-)
+) {
+    /**
+     * The tag with its ancestors, top value first and the tag itself last (#182). Null when the server sent no id. A
+     * path item without an id, or a path that does not end at the tag, is replaced by the tag alone, so a dance is
+     * never placed under a parent the app cannot name.
+     */
+    fun toDancePath(): DancePath? {
+        val id = tagId ?: return null
+        val self = DancePathItem(id, name)
+        val items = path.map { item -> item.id?.let { DancePathItem(it, item.name) } }
+        val whole = items.filterNotNull()
+        val usable = whole.size == items.size && whole.lastOrNull()?.id == id
+        return DancePath(if (usable) whole.dropLast(1) + self else listOf(self))
+    }
+}
 
 @Serializable
 internal data class PathItemDto(
+    val id: Long? = null,
     val name: String = "",
 )
 
