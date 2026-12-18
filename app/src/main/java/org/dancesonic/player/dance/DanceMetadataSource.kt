@@ -4,6 +4,8 @@ package org.dancesonic.player.dance
 data class RecordingDance(
     /** Names of the recording's dance tags. Empty when the recording has none. */
     val danceTypes: List<String>,
+    /** The recording's dance tags with their place in the dance tree (#182). A tag sent without an id is left out. */
+    val dances: List<DancePath> = emptyList(),
     /** The recording's chapter marks, in order. Empty when it has none. */
     val chapters: List<DanceChapter> = emptyList(),
     /** The meter tag's name, such as `8/4`, or null when the recording has none. */
@@ -15,6 +17,27 @@ data class RecordingDance(
     /** Revision of the recording's rhythm tap sessions; when it changes, the session list is read again (#174). */
     val rhythmTapsVersion: String? = null,
 )
+
+/** One value of the DanceBrainz dance tree: its tag id and its name. */
+data class DancePathItem(
+    val id: Long,
+    val name: String,
+)
+
+/**
+ * A dance tag and where it sits in the tree: [items] runs from the top value down to the tag itself, so a part such as
+ * `Gavotte / Gavotte des Montagnes / ton simple` has three items and a top dance has one.
+ */
+data class DancePath(
+    val items: List<DancePathItem>,
+) {
+    init {
+        require(items.isNotEmpty()) { "A dance path holds at least the dance itself" }
+    }
+
+    /** The dance itself. */
+    val tag: DancePathItem get() = items.last()
+}
 
 /**
  * One chapter mark of a recording: a part of the track that starts at [startMs]. It ends at the next chapter's

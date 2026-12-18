@@ -319,3 +319,38 @@ val MIGRATION_19_20 =
 
 private const val FROM_19 = 19
 private const val TO_20 = 20
+
+/**
+ * Keeps each recording's dance by its DanceBrainz tag id and caches the dance tree, so the Dance tab can browse a
+ * dance's parts (#182). The table is rebuilt because two tags with the same name may now share a recording. Existing
+ * rows keep their names with an unknown id, and every lookup is made due, so the next sync fills in the ids.
+ */
+val MIGRATION_20_21 =
+    object : Migration(FROM_20, TO_21) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `dance_metadata_new` (`mbid` TEXT NOT NULL, `danceType` TEXT NOT NULL, " +
+                    "`fetchedAt` INTEGER NOT NULL, `danceTagId` INTEGER NOT NULL DEFAULT 0, " +
+                    "PRIMARY KEY(`mbid`, `danceType`, `danceTagId`))",
+            )
+            db.execSQL(
+                "INSERT INTO `dance_metadata_new` (mbid, danceType, fetchedAt, danceTagId) " +
+                    "SELECT mbid, danceType, fetchedAt, 0 FROM `dance_metadata`",
+            )
+            db.execSQL("DROP TABLE `dance_metadata`")
+            db.execSQL("ALTER TABLE `dance_metadata_new` RENAME TO `dance_metadata`")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_dance_metadata_danceType` ON `dance_metadata` (`danceType`)")
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_dance_metadata_danceTagId` ON `dance_metadata` (`danceTagId`)",
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `dance_tag` (`id` INTEGER NOT NULL, `name` TEXT NOT NULL, " +
+                    "`parentId` INTEGER, PRIMARY KEY(`id`))",
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_dance_tag_parentId` ON `dance_tag` (`parentId`)")
+            db.execSQL("UPDATE `dance_lookup` SET checkedAt = 0")
+        }
+    }
+
+private const val FROM_20 = 20
+private const val TO_21 = 21

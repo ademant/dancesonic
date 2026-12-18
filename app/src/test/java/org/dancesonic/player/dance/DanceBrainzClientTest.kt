@@ -48,6 +48,32 @@ class DanceBrainzClientTest {
     }
 
     @Test
+    fun `a dance keeps its id and its place in the tree, and a tag without an id has none (#182)`() {
+        TestSubsonicServer().use { server ->
+            server.enqueue(json(ANSWER_WITH_PARTS))
+            val client = DanceBrainzClient(server.server.url("/"), server.plain)
+
+            val answer = runBlocking { client.lookup(listOf(MBID)) }[MBID]
+
+            assertEquals(listOf("ton simple", "An Dro", "Old"), answer?.danceTypes)
+            assertEquals(
+                listOf(
+                    DancePath(
+                        listOf(
+                            DancePathItem(22, "Gavotte"),
+                            DancePathItem(23, "Gavotte des Montagnes"),
+                            DancePathItem(24, "ton simple"),
+                        ),
+                    ),
+                    // A path that does not end at the tag is not trusted: the dance stands alone.
+                    DancePath(listOf(DancePathItem(5, "An Dro"))),
+                ),
+                answer?.dances,
+            )
+        }
+    }
+
+    @Test
     fun `an untagged recording has no dance types`() {
         TestSubsonicServer().use { server ->
             server.enqueue(json(EMPTY_ANSWER))
@@ -194,6 +220,14 @@ class DanceBrainzClientTest {
                 """"path":[{"id":142,"name":"7pas"}],"qualifier":"both"},""" +
                 """{"tag_id":7,"type":"region","name":"Alsace","path":[{"id":7,"name":"Alsace"}]}""" +
                 """],"bpm":118,"raters":4}]}"""
+
+        const val ANSWER_WITH_PARTS =
+            """{"recordings":[{"mbid":"$MBID","tags":[""" +
+                """{"tag_id":24,"type":"dance","name":"ton simple","path":[{"id":22,"name":"Gavotte"},""" +
+                """{"id":23,"name":"Gavotte des Montagnes"},{"id":24,"name":"ton simple"}]},""" +
+                """{"tag_id":5,"type":"dance","name":"An Dro","path":[{"id":4,"name":"Other"}]},""" +
+                """{"type":"dance","name":"Old"}""" +
+                """]}]}"""
 
         const val ANSWER_WITHOUT_TEMPO = """{"recordings":[{"mbid":"$MBID","tags":[]}]}"""
     }

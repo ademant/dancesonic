@@ -25,8 +25,9 @@ import androidx.room.RoomDatabase
         RhythmPatternEntity::class,
         RhythmSessionListEntity::class,
         RhythmSessionEntity::class,
+        DanceTagEntity::class,
     ],
-    version = 20,
+    version = 21,
     exportSchema = true,
 )
 @Suppress("TooManyFunctions") // One accessor per DAO, which Room requires on the database class.
@@ -87,6 +88,7 @@ abstract class DanceSonicDatabase : RoomDatabase() {
                     MIGRATION_17_18,
                     MIGRATION_18_19,
                     MIGRATION_19_20,
+                    MIGRATION_20_21,
                 ).setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
                 // Room turns foreign keys on itself, because the schema declares some (#127).
                 // No fallbackToDestructiveMigration: playlists and cached metadata must survive upgrades.

@@ -9,6 +9,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
@@ -22,7 +23,6 @@ import org.dancesonic.player.data.db.ArtistEntity
 import org.dancesonic.player.data.db.ChapterEntity
 import org.dancesonic.player.data.db.DanceLookupEntity
 import org.dancesonic.player.data.db.DanceSonicDatabase
-import org.dancesonic.player.data.db.DanceTypeCount
 import org.dancesonic.player.data.db.TEMPO_RANGE
 import org.dancesonic.player.data.db.TrackEntity
 import org.dancesonic.player.data.db.TrackWithTempo
@@ -93,19 +93,19 @@ class LibraryRepository(
 
     fun tracks(albumId: String): Flow<List<TrackEntity>> = db.trackDao().observeByAlbum(albumId)
 
-    fun tracksForDance(danceType: String): Flow<List<TrackEntity>> = db.trackDao().observeByDanceType(danceType)
-
     /** Tracks of an album with their tempo: the server's tempo, or DanceBrainz's when the server has none. */
     fun tracksWithTempo(albumId: String): Flow<List<TrackWithTempo>> = db.trackDao().observeByAlbumWithTempo(albumId)
 
     /** Tracks by id with their tempo, for playing a playlist. */
     suspend fun tracksWithTempoFor(ids: List<String>): List<TrackWithTempo> = db.trackDao().getAllWithTempo(ids)
 
-    /** Tracks of one dance type, with their tempo as in [tracksWithTempo]. */
-    fun tracksForDanceWithTempo(danceType: String): Flow<List<TrackWithTempo>> =
-        db.trackDao().observeByDanceTypeWithTempo(danceType)
+    /** The tracks of the dances in [scope], each once, with their tempo as in [tracksWithTempo]. */
+    fun tracksForDances(scope: DanceScope): Flow<List<TrackWithTempo>> =
+        db.trackDao().observeByDancesWithTempo(scope.tagIds, scope.names)
 
-    fun danceTypes(): Flow<List<DanceTypeCount>> = db.trackDao().observeDanceTypeCounts()
+    /** The library's dances as DanceBrainz orders them, with the parts below each (#182). */
+    fun danceTree(): Flow<List<DanceNode>> =
+        combine(db.danceMetadataDao().observeDanceTags(), db.danceMetadataDao().observeDanceTracks(), ::danceTree)
 
     /** The chapter marks of recording [mbid], in order. Empty when it has none or was never looked up. */
     fun chapters(mbid: String): Flow<List<ChapterEntity>> = db.chapterDao().observeFor(mbid)
@@ -795,7 +795,7 @@ class LibraryRepository(
                 batch.forEach { mbid ->
                     val answer = answers[mbid]
                     if (answer != null) {
-                        db.danceMetadataDao().replaceFor(mbid, answer.danceTypes.distinct().sorted(), now)
+                        db.danceMetadataDao().replaceDances(mbid, answer.danceTypes.distinct(), answer.dances, now)
                         db.chapterDao().replaceFor(mbid, answer.chapters.map { it.toEntity(mbid) })
                     }
                     db.danceLookupDao().upsert(

@@ -9,7 +9,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.dancesonic.player.AppContainer
-import org.dancesonic.player.data.db.DanceTypeCount
+import org.dancesonic.player.data.DanceScope
 import org.dancesonic.player.testsupport.TestViewModelHost
 import org.dancesonic.player.testsupport.newTestContainer
 import org.dancesonic.player.testsupport.resetDatabase
@@ -76,13 +76,11 @@ class LibraryViewModelTest {
             container.database.danceMetadataDao().replaceFor("rec-1", listOf("Waltz"), 1L)
             val vm = host.create { LibraryViewModel(container) }
 
-            vm.danceTypes.test {
-                assertEquals(
-                    listOf(DanceTypeCount(danceType = "Waltz", trackCount = 1)),
-                    awaitMatching { it.isNotEmpty() },
-                )
+            vm.danceTree.test {
+                val waltz = awaitMatching { it.isNotEmpty() }.single()
+                assertEquals("Waltz" to 1, waltz.name to waltz.allTrackIds.size)
             }
-            vm.tracksForDance("Waltz").test {
+            vm.tracksForDances(DanceScope(emptyList(), listOf("Waltz"))).test {
                 assertEquals(listOf("One"), awaitItem().map { it.track.title })
             }
         }
