@@ -126,6 +126,8 @@ class AppContainer(
     dataStore: DataStore<Preferences>,
     /** Where offline download passes are scheduled: WorkManager in the app (#139), a stand-in in tests. */
     downloadScheduler: DownloadScheduler = WorkDownloadScheduler { WorkManager.getInstance(context) },
+    /** Opens the database: the app's file on disk, or a private in-memory one in tests, so no two tests share it. */
+    openDatabase: (Context) -> DanceSonicDatabase = DanceSonicDatabase::create,
 ) {
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -202,7 +204,7 @@ class AppContainer(
         })
     }
 
-    val database: DanceSonicDatabase = DanceSonicDatabase.create(context)
+    val database: DanceSonicDatabase = openDatabase(context)
 
     /** The download choices, kept in memory so the downloads read them without waiting for the store. */
     @Volatile
