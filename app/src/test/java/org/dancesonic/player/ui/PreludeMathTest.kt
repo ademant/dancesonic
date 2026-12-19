@@ -28,4 +28,18 @@ class PreludeMathTest {
         assertNull(preludeSecondsAt(positionPx = 100f, width = 0f, durationMs = 100_000L))
         assertNull(preludeSecondsAt(positionPx = 100f, width = 1_000f, durationMs = 1_000L))
     }
+
+    @Test
+    fun `a mark at the playing position takes the whole seconds played`() {
+        assertEquals(15, preludeSecondsAtPosition(positionMs = 15_900L, durationMs = 240_000L))
+        assertEquals(1, preludeSecondsAtPosition(positionMs = 1_000L, durationMs = 240_000L))
+    }
+
+    @Test
+    fun `no mark before the first second, past the server maximum, or at the very end`() {
+        assertNull(preludeSecondsAtPosition(positionMs = 999L, durationMs = 240_000L))
+        assertNull(preludeSecondsAtPosition(positionMs = 601_000L, durationMs = 3_600_000L))
+        assertNull(preludeSecondsAtPosition(positionMs = 240_000L, durationMs = 240_000L))
+        assertNull(preludeSecondsAtPosition(positionMs = 5_000L, durationMs = 0L))
+    }
 }

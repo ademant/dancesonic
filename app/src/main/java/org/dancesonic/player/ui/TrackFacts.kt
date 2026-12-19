@@ -267,10 +267,10 @@ internal fun NowPlayingSheet(
                             onSetPrelude = libraryVm::setPrelude,
                             onClearPreludeMessage = libraryVm::clearPreludeMessage,
                         )
+                        PreludeMarkButton(player, onSet = libraryVm::setPrelude)
                         TransportRow(player)
                         // The same tempo control as the player bar, so the tempo is at hand while the track is open.
                         TempoRow(playbackVm, playback.trackBpm)
-                        current.track.mbid?.let { ChapterPanel(it, player, libraryVm) }
                         val mbid = current.track.mbid
                         if (settings.showRhythmTaps && mbid != null) {
                             RhythmTapPanel(
@@ -290,12 +290,30 @@ internal fun NowPlayingSheet(
                                 vm = tapFields.steps,
                             )
                         }
+                        // Chapters are made and edited less often than the track is played, so they come last.
+                        mbid?.let { ChapterPanel(it, player, libraryVm) }
                     }
                     HorizontalDivider()
                 }
             }
             playQueueItems(queue, onPlayAt = player::playAt)
         }
+    }
+}
+
+/**
+ * Sets the prelude to the position now playing: the time before the dance starts. It is off before the first second
+ * and wherever DanceBrainz would refuse the prelude. The seek bar shades the prelude once it is saved.
+ */
+@Composable
+internal fun PreludeMarkButton(
+    player: PlayerController,
+    onSet: (Int) -> Unit,
+) {
+    val progress by player.progress.collectAsStateWithLifecycle()
+    val seconds = preludeSecondsAtPosition(progress.positionMs, progress.durationMs)
+    TextButton(onClick = { seconds?.let(onSet) }, enabled = seconds != null) {
+        Text(if (seconds != null) "Mark prelude here (${formatLength(seconds)})" else "Mark prelude here")
     }
 }
 

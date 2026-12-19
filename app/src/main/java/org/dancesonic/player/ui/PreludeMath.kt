@@ -21,3 +21,17 @@ internal fun preludeSecondsAt(
 }
 
 private const val MILLIS_PER_SECOND = 1_000L
+
+/**
+ * The whole-second prelude for a mark at [positionMs] in a track of [durationMs]: the seconds played so far. Null
+ * before the first second, past [MAX_PRELUDE_SECONDS], or when the mark is not shorter than the track, since
+ * DanceBrainz accepts none of these.
+ */
+internal fun preludeSecondsAtPosition(
+    positionMs: Long,
+    durationMs: Long,
+): Int? {
+    val seconds = (positionMs / MILLIS_PER_SECOND).toInt()
+    val fits = seconds in 1..MAX_PRELUDE_SECONDS && seconds * MILLIS_PER_SECOND < durationMs
+    return seconds.takeIf { fits }
+}
