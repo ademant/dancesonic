@@ -11,6 +11,7 @@ import org.dancesonic.player.AppContainer
 import org.dancesonic.player.playback.PlaybackMath
 import org.dancesonic.player.playback.TempoMode
 import org.dancesonic.player.testsupport.TestViewModelHost
+import org.dancesonic.player.testsupport.closeForTest
 import org.dancesonic.player.testsupport.newTestContainer
 import org.dancesonic.player.testsupport.resetDatabase
 import org.junit.After
@@ -38,8 +39,9 @@ class PlaybackSettingsViewModelTest {
 
     @After
     fun tearDown() {
-        // This view model only touches DataStore; leave the container's Room flows alone instead of racing a close.
         host.clear()
+        // Closing stops the container's background work first, so nothing of it reads the closed database.
+        container.closeForTest()
         Dispatchers.resetMain()
     }
 

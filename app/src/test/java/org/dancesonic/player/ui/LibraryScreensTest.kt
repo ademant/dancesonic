@@ -20,6 +20,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.dancesonic.player.AppContainer
 import org.dancesonic.player.testsupport.TestViewModelHost
+import org.dancesonic.player.testsupport.closeForTest
 import org.dancesonic.player.testsupport.newTestContainer
 import org.dancesonic.player.testsupport.resetDatabase
 import org.dancesonic.player.testsupport.seedOneAlbum
@@ -54,7 +55,7 @@ class LibraryScreensTest {
     @After
     fun tearDown() {
         host.clear()
-        container.database.close()
+        container.closeForTest()
         Dispatchers.resetMain()
     }
 
@@ -96,7 +97,8 @@ class LibraryScreensTest {
         composeRule.waitUntilAtLeastOneExists(hasText("One"))
         composeRule.onNodeWithContentDescription("More actions for One").performClick()
         composeRule.onNodeWithText("Info").performClick()
-        composeRule.waitUntilAtLeastOneExists(hasText("Close"))
+        // The dialog shows "Loading…" until the track's detail is read; check it only once its facts are there.
+        composeRule.waitUntilAtLeastOneExists(hasText("Length", substring = true))
 
         composeRule.onAllNodesWithText("Tap tempo").assertCountEquals(0)
         composeRule
