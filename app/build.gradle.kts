@@ -12,7 +12,7 @@ fun gitOutput(vararg args: String): String? =
         if (process.waitFor() == 0) text.ifEmpty { null } else null
     }.getOrNull()
 
-val baseVersionName = "0.1.0"
+val baseVersionName = "0.2.0"
 val gitCommit = gitOutput("rev-parse", "--short", "HEAD")
 val gitDirty = gitOutput("status", "--porcelain", "--untracked-files=no")?.isNotEmpty() == true
 val appVersionName = gitCommit?.let { "$baseVersionName-$it" + if (gitDirty) "-dirty" else "" } ?: baseVersionName
