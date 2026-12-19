@@ -3,6 +3,7 @@ package org.dancesonic.player.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,8 +56,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -68,6 +72,7 @@ import org.dancesonic.player.AppContainer
 import org.dancesonic.player.playback.PlaybackMath
 import org.dancesonic.player.playback.PlayerController
 import org.dancesonic.player.playback.TempoMode
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private const val TEMPO_STEPS = 19
@@ -396,12 +401,19 @@ fun PlayerBar(
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+            // The title and artist open the track: a tap or a swipe up. Only this line takes the swipe, so the
+            // seek bar and the tempo slider below keep their drags.
+            Column(
+                Modifier
+                    .weight(1f)
+                    .semantics { contentDescription = OPEN_TRACK }
+                    .clickable(onClickLabel = OPEN_TRACK, onClick = onExpand)
+                    .swipeUpToOpen(onExpand),
+            ) {
                 Text(
                     text = state.nowPlayingTitle ?: NOTHING_PLAYING,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clickable(onClick = onExpand),
                 )
                 state.nowPlayingArtist?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             }
@@ -422,6 +434,32 @@ fun PlayerBar(
         TempoRow(playbackVm, state.trackBpm)
     }
 }
+
+/**
+ * Calls [onOpen] when a drag on this element ends at least [SWIPE_OPEN_DISTANCE] above where it started, and moved
+ * more up than sideways. Every drag is taken here, so a sideways swipe is not read as a tap either.
+ */
+private fun Modifier.swipeUpToOpen(onOpen: () -> Unit): Modifier =
+    pointerInput(onOpen) {
+        var travel = Offset.Zero
+        detectDragGestures(
+            onDragStart = { travel = Offset.Zero },
+            onDragEnd = {
+                val up = -travel.y
+                if (up >= SWIPE_OPEN_DISTANCE.toPx() && up > abs(travel.x)) onOpen()
+            },
+            onDrag = { change, delta ->
+                change.consume()
+                travel += delta
+            },
+        )
+    }
+
+/** How far up the title line must be swiped to open the track. */
+private val SWIPE_OPEN_DISTANCE = 24.dp
+
+/** What the title line of the player bar does, for TalkBack and tests. */
+internal const val OPEN_TRACK = "Open the track playing"
 
 /** The tempo line of the player: the label (tap to switch BPM and multiplier), the slider, Keep and Reset. */
 @Composable
