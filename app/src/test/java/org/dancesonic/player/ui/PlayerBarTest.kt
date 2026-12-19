@@ -5,8 +5,13 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeUp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
@@ -19,6 +24,7 @@ import org.dancesonic.player.testsupport.TestViewModelHost
 import org.dancesonic.player.testsupport.newTestContainer
 import org.dancesonic.player.testsupport.resetDatabase
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -53,12 +59,31 @@ class PlayerBarTest {
         Dispatchers.resetMain()
     }
 
+    private var opened = 0
+
     private fun show() {
         val playback = host.create { PlaybackSettingsViewModel(container) }
         val library = host.create { LibraryViewModel(container) }
         composeRule.setContent {
-            MaterialTheme { PlayerBar(container.player, playback, library, onExpand = {}) }
+            MaterialTheme { PlayerBar(container.player, playback, library, onExpand = { opened++ }) }
         }
+    }
+
+    @Test
+    fun `a swipe up on the title line opens the track, a swipe down or sideways does not`() {
+        show()
+        composeRule.onNodeWithText(SHOW_CONTROLS).performClick()
+        val title = composeRule.onNodeWithContentDescription(OPEN_TRACK)
+
+        title.performTouchInput { swipeDown() }
+        title.performTouchInput { swipeLeft() }
+        assertEquals(0, opened)
+
+        title.performTouchInput { swipeUp(startY = bottom, endY = top - 200f) }
+        assertEquals(1, opened)
+
+        title.performClick()
+        assertEquals(2, opened)
     }
 
     @Test
