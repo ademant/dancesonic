@@ -44,7 +44,8 @@ import org.dancesonic.player.playback.PlaybackProgress
  * stays where the finger is, and the seek happens when the finger lifts. Disabled while the length is unknown.
  *
  * When [waveform] has peaks, they are drawn behind the slider, and the part already played is coloured. The viewer's
- * prelude, when there is one, is marked in the waveform; a double tap sets it to the position that was tapped.
+ * prelude, when there is one, is shaded from the start to its mark; a double tap sets it to the position that was
+ * tapped.
  */
 @Composable
 @Suppress("LongParameterList") // Playback, waveform and prelude each have their own state flow.
@@ -104,6 +105,15 @@ internal fun SeekBar(
                 ?.takeIf { it * MILLIS_PER_SECOND < length }
                 ?.let { seconds ->
                     val fraction = seconds * MILLIS_PER_SECOND.toFloat() / length.toFloat()
+                    // The prelude, from the start to the mark, is shaded so its length shows at a glance.
+                    Box(
+                        Modifier
+                            .align(Alignment.CenterStart)
+                            .width(maxWidth * fraction)
+                            .fillMaxHeight()
+                            .background(MaterialTheme.colorScheme.tertiary.copy(alpha = PRELUDE_SHADE_ALPHA))
+                            .semantics { contentDescription = "Prelude section" },
+                    )
                     Box(
                         Modifier
                             .align(Alignment.CenterStart)
@@ -244,5 +254,6 @@ private const val MIN_BAR_PX = 2f
 private const val HALF_SLOT = 0.5f
 private val SEEK_HEIGHT = 40.dp
 private val PRELUDE_MARKER_WIDTH = 2.dp
+private const val PRELUDE_SHADE_ALPHA = 0.25f
 private const val DOUBLE_TAP_TIMEOUT_MS = 400L
 private const val TAP_SLOP_PX = 48f

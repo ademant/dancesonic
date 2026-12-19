@@ -66,6 +66,22 @@ class SeekBarPreludeTest {
     }
 
     @Test
+    fun `the time until the prelude is shaded from the start`() {
+        prelude.value = 60
+        show()
+
+        val waveformWidth =
+            composeRule
+                .onNodeWithContentDescription("Playback waveform")
+                .fetchSemanticsNode()
+                .size
+                .width
+        val shade = composeRule.onNodeWithContentDescription("Prelude section").fetchSemanticsNode()
+        assertEquals(0f, shade.boundsInRoot.left, 1f)
+        assertEquals(waveformWidth / 4f, shade.size.width.toFloat(), 4f)
+    }
+
+    @Test
     fun `a double tap sets the prelude to the tapped position`() {
         show()
         val waveformNode = composeRule.onNodeWithContentDescription("Playback waveform")
