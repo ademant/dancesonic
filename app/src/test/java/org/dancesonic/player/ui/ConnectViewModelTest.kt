@@ -20,6 +20,7 @@ import org.dancesonic.player.subsonic.LocalNetworkBlockedException
 import org.dancesonic.player.subsonic.ServerUrl
 import org.dancesonic.player.testsupport.TestSubsonicServer
 import org.dancesonic.player.testsupport.TestViewModelHost
+import org.dancesonic.player.testsupport.closeForTest
 import org.dancesonic.player.testsupport.newTestContainer
 import org.dancesonic.player.testsupport.resetDatabase
 import org.dancesonic.player.testsupport.seedOneAlbum
@@ -56,7 +57,7 @@ class ConnectViewModelTest {
         LocalNetworkAccess.install { true }
         LanPins.clear()
         host.clear()
-        container.database.close()
+        container.closeForTest()
         Dispatchers.resetMain()
     }
 
