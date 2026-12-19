@@ -12,6 +12,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.dancesonic.player.AppContainer
 import org.dancesonic.player.testsupport.TestViewModelHost
+import org.dancesonic.player.testsupport.closeForTest
 import org.dancesonic.player.testsupport.newTestContainer
 import org.dancesonic.player.testsupport.resetDatabase
 import org.junit.After
@@ -40,7 +41,7 @@ class PlaylistViewModelTest {
     @After
     fun tearDown() {
         host.clear()
-        container.database.close()
+        container.closeForTest()
         Dispatchers.resetMain()
     }
 

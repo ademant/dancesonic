@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.dancesonic.player.AppContainer
 import org.dancesonic.player.data.db.AlbumEntity
@@ -31,6 +32,9 @@ internal fun newTestContainer(): AppContainer {
         Room.inMemoryDatabaseBuilder(it, DanceSonicDatabase::class.java).build()
     }
 }
+
+/** Stops the container's background work and closes its database, at the end of a test. */
+internal fun AppContainer.closeForTest() = runBlocking { close() }
 
 /** Empties every table. Room's clearAllTables is blocking, so it runs off the test thread. */
 internal suspend fun AppContainer.resetDatabase() {

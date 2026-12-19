@@ -18,9 +18,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
@@ -130,6 +132,16 @@ class AppContainer(
     openDatabase: (Context) -> DanceSonicDatabase = DanceSonicDatabase::create,
 ) {
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /**
+     * Stops the background work, waits for it to end, then closes the database. The app's container lives as long as
+     * the process and is never closed; a test closes its own, so no work of it reads a closed database during the
+     * next test.
+     */
+    suspend fun close() {
+        appScope.coroutineContext.job.cancelAndJoin()
+        database.close()
+    }
 
     /** Current server settings, kept in memory for the HTTP interceptor. Written only by [settingsStore]'s flow. */
     @Volatile
