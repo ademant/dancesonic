@@ -354,3 +354,20 @@ val MIGRATION_20_21 =
 
 private const val FROM_20 = 20
 private const val TO_21 = 21
+
+/**
+ * Adds the DanceBrainz recording a song without an MBID resolved to (#188), with the fingerprint it came from and when
+ * that was checked. Every song starts unresolved; the next sync resolves those it can.
+ */
+val MIGRATION_21_22 =
+    object : Migration(FROM_21, TO_22) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `track` ADD COLUMN `recordingId` TEXT")
+            db.execSQL("ALTER TABLE `track` ADD COLUMN `recordingFingerprint` TEXT")
+            db.execSQL("ALTER TABLE `track` ADD COLUMN `recordingCheckedAt` INTEGER")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_track_recordingId` ON `track` (`recordingId`)")
+        }
+    }
+
+private const val FROM_21 = 21
+private const val TO_22 = 22

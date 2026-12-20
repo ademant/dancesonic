@@ -21,6 +21,15 @@ data class ServerAnalysis(
     val peaks: List<Int>?,
     val retryAfterSeconds: Int?,
     val onsets: Onsets? = null,
+    /** The song's audio fingerprint, or null while the server has none (#188). */
+    val fingerprint: AudioFingerprint? = null,
+)
+
+/** An audio fingerprint as folksonic stores it: the algorithm (`chromaprint`), base64 value, and seconds covered. */
+data class AudioFingerprint(
+    val algorithm: String,
+    val value: String,
+    val durationSec: Int,
 )
 
 /**
@@ -63,7 +72,7 @@ class AnalysisClient internal constructor(
                 null
             }
         val onsets = body?.onsets?.let { Onsets.of(it.timesMs, it.strengths) }
-        return ServerAnalysis(peaks, retryAfter, onsets)
+        return ServerAnalysis(peaks, retryAfter, onsets, body?.fingerprint?.toFingerprint())
     }
 
     companion object {
@@ -101,7 +110,22 @@ internal interface AnalysisService {
 internal data class AnalysisDto(
     val waveform: WaveformDto? = null,
     val onsets: OnsetsDto? = null,
+    val fingerprint: FingerprintDto? = null,
 )
+
+@Serializable
+internal data class FingerprintDto(
+    val algorithm: String? = null,
+    val value: String? = null,
+    val durationSec: Int? = null,
+) {
+    /** The fingerprint, or null when a part is missing: a partial one cannot be matched. */
+    fun toFingerprint(): AudioFingerprint? {
+        val duration = durationSec?.takeIf { it > 0 } ?: return null
+        if (algorithm.isNullOrBlank() || value.isNullOrBlank()) return null
+        return AudioFingerprint(algorithm, value, duration)
+    }
+}
 
 @Serializable
 internal data class WaveformDto(

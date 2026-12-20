@@ -253,6 +253,7 @@ class DanceBrainzViewModel(
         }
         try {
             val failed = container.library.syncIncremental(container.catalogClient(settings)).danceLookupsFailed
+            container.resolveRecordings()
             val note =
                 if (failed > 0) {
                     "$failed dance lookups failed; they are retried on the next sync."

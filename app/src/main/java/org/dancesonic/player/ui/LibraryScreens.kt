@@ -42,6 +42,7 @@ import org.dancesonic.player.data.db.AlbumEntity
 import org.dancesonic.player.data.db.ArtistEntity
 import org.dancesonic.player.data.db.KeptKind
 import org.dancesonic.player.data.db.TrackWithTempo
+import org.dancesonic.player.data.db.recordingKey
 import org.dancesonic.player.playback.PlayerController
 
 /** Library hierarchy: Artist → Release → Track. Back navigates up one level. */
@@ -183,7 +184,7 @@ internal fun TrackList(
     var addingTrack by remember { mutableStateOf<TrackWithTempo?>(null) }
     var previewing by remember { mutableStateOf<TrackWithTempo?>(null) }
     val signedIn by libraryVm.signedIn.collectAsStateWithLifecycle()
-    LaunchedEffect(tracks) { libraryVm.refreshShoes(tracks.mapNotNull { it.track.mbid }) }
+    LaunchedEffect(tracks) { libraryVm.refreshShoes(tracks.mapNotNull { it.track.recordingKey }) }
     if (tracks.isEmpty()) {
         EmptyHint("No tracks.")
         return
@@ -192,7 +193,7 @@ internal fun TrackList(
         items(tracks, key = { it.track.id }) { row ->
             TrackRow(
                 row = row,
-                shoes = trackShoes(row.track.mbid, row.track.mbid?.let { shoes[it] }, signedIn),
+                shoes = trackShoes(row.track.recordingKey, row.track.recordingKey?.let { shoes[it] }, signedIn),
                 tabularDetails = tabularDetails,
                 actions =
                     TrackRowActions(

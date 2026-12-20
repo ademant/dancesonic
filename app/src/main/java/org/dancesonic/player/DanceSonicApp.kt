@@ -31,6 +31,7 @@ import org.dancesonic.player.analysis.AnalysisClient
 import org.dancesonic.player.analysis.WaveformStore
 import org.dancesonic.player.dance.DanceBrainzClient
 import org.dancesonic.player.dance.DanceBrainzException
+import org.dancesonic.player.dance.DanceBrainzResolveClient
 import org.dancesonic.player.dance.DanceBrainzSettingsStore
 import org.dancesonic.player.dance.DanceBrainzSource
 import org.dancesonic.player.dance.DanceBrainzTokenStore
@@ -41,6 +42,7 @@ import org.dancesonic.player.data.LibraryRepository
 import org.dancesonic.player.data.LogcatSyncTimings
 import org.dancesonic.player.data.PlaylistRepository
 import org.dancesonic.player.data.PreludeEdits
+import org.dancesonic.player.data.RecordingResolver
 import org.dancesonic.player.data.RhythmTaps
 import org.dancesonic.player.data.Scrobbles
 import org.dancesonic.player.data.StepTaps
@@ -51,6 +53,7 @@ import org.dancesonic.player.data.UserBpmEditor
 import org.dancesonic.player.data.UserBpmUploader
 import org.dancesonic.player.data.db.DanceSonicDatabase
 import org.dancesonic.player.data.db.TrackEntity
+import org.dancesonic.player.data.db.recordingKey
 import org.dancesonic.player.playback.AudioCache
 import org.dancesonic.player.playback.AudioPrefetcher
 import org.dancesonic.player.playback.DownloadConditions
@@ -89,6 +92,7 @@ import org.dancesonic.player.subsonic.SubsonicHttp
 import org.dancesonic.player.subsonic.UserBpmReporter
 import org.dancesonic.player.subsonic.streamUrl
 import org.dancesonic.player.subsonic.supports
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
 private const val TAG = "DanceSonicApp"
@@ -319,6 +323,35 @@ class AppContainer(
         )
     val playlists = PlaylistRepository(database)
 
+    /** Resolves songs without an MBID to their DanceBrainz recording by fingerprint (#188). */
+    val recordings =
+        RecordingResolver(
+            database,
+            credential = { danceBrainzTokens.credential.first() },
+            source = { DanceBrainzResolveClient(currentDanceBrainzUrl) },
+        )
+
+    /**
+     * Resolves, in the background, the songs without an MBID that are due (#188), then looks up DanceBrainz data for
+     * those that got a recording. Run after a sync. Needs folksonic's analysis, which holds the fingerprints, and a
+     * DanceBrainz sign-in; without either it does nothing. A failure leaves the songs due for the next sync.
+     */
+    fun resolveRecordings() {
+        val settings = currentSettings ?: return
+        appScope.launch {
+            try {
+                if (!catalogClient(settings).supports(AnalysisClient.EXTENSION)) return@launch
+                val analysis = AnalysisClient(settings)
+                val run = recordings.resolveDue { songId -> analysis.fetch(songId).fingerprint }
+                if (run.resolved > 0) library.refreshDanceBrainz(full = false)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IOException) {
+                Log.d(TAG, "Recording resolve skipped: ${e.javaClass.simpleName}")
+            }
+        }
+    }
+
     /** The listener's own tempos: written locally at once, then saved to their folksonic account. */
     val userBpms =
         UserBpmEditor(
@@ -456,7 +489,7 @@ class AppContainer(
         val settings = currentSettings ?: return
         appScope.launch {
             // The shoes rating is cached, and read again at most once a day. A failure leaves the cached value.
-            val mbid = database.trackDao().get(songId)?.mbid
+            val mbid = database.trackDao().get(songId)?.recordingKey
             mbid?.let { edits.refreshShoes(listOf(it)) }
             if (mbid != null) {
                 try {

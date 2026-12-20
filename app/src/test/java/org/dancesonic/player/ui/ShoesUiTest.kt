@@ -27,7 +27,10 @@ class ShoesUiTest {
 
     @Test
     fun `a track without an MBID says why it cannot be rated`() {
-        assertEquals("Cannot be edited: no MusicBrainz ID", shoesReason(mbid = null, signedIn = true))
+        assertEquals(
+            "Cannot be edited: no MusicBrainz ID or DanceBrainz match",
+            shoesReason(mbid = null, signedIn = true),
+        )
     }
 
     @Test

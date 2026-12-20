@@ -162,7 +162,7 @@ internal suspend fun DanceSonicDatabase.writeItemRows(
             .flatMap { trackDao.getAll(it) }
             .associateBy { it.id }
     // A track freshly built from the server has no local tap value. Keep the stored one so a sync cannot delete it.
-    val mergedTracks = tracks.map { it.withStoredUserBpm(storedTracks[it.id]) }
+    val mergedTracks = tracks.map { it.withStoredLocalState(storedTracks[it.id]) }
     val changedTracks = mergedTracks.filter { storedTracks[it.id]?.copy(syncedAt = it.syncedAt) != it }
     changedArtists.chunked(ROW_BATCH_SIZE).forEach { artistDao.upsertAll(it) }
     changedAlbums.chunked(ROW_BATCH_SIZE).forEach { albumDao.upsertAll(it) }
@@ -185,6 +185,26 @@ internal fun TrackEntity.withStoredUserBpm(stored: TrackEntity?): TrackEntity {
         else -> this
     }
 }
+
+/**
+ * Carries the recording a song without an MBID resolved to (#188) onto a row built from the server, which never
+ * reports it. A song that now has an MBID drops it. A changed file is checked again at the next resolve, since its
+ * fingerprint may have changed.
+ */
+internal fun TrackEntity.withStoredRecording(stored: TrackEntity?): TrackEntity {
+    if (stored == null || mbid != null) return this
+    if (stored.recordingId == null && stored.recordingCheckedAt == null) return this
+    val fileChanged = sizeBytes != null && stored.sizeBytes != null && sizeBytes != stored.sizeBytes
+    return copy(
+        recordingId = stored.recordingId,
+        recordingFingerprint = stored.recordingFingerprint,
+        recordingCheckedAt = if (fileChanged) null else stored.recordingCheckedAt,
+    )
+}
+
+/** What a row from the server keeps of the stored one: the listener's tempo and the resolved recording. */
+internal fun TrackEntity.withStoredLocalState(stored: TrackEntity?): TrackEntity =
+    withStoredUserBpm(stored).withStoredRecording(stored)
 
 private fun TrackEntity.withBarShapeOf(stored: TrackEntity): TrackEntity =
     copy(

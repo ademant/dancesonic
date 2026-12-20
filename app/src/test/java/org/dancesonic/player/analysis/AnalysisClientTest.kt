@@ -181,6 +181,33 @@ class AnalysisClientTest {
         }
 
     @Test
+    fun `the fingerprint is read with its algorithm, value and duration`() =
+        runBlocking {
+            server.enqueue(
+                MockResponse
+                    .Builder()
+                    .body(
+                        """{"id":"song-1","fingerprint":""" +
+                            """{"algorithm":"chromaprint","version":2,"durationSec":120,"value":"AQAD"}}""",
+                    ).build(),
+            )
+
+            assertEquals(AudioFingerprint("chromaprint", "AQAD", 120), client.fetch("song-1").fingerprint)
+        }
+
+    @Test
+    fun `a song without a fingerprint yet, or with only part of one, gives none`() =
+        runBlocking {
+            server.enqueue(MockResponse.Builder().body("""{"id":"song-1","fingerprint":null}""").build())
+            server.enqueue(
+                MockResponse.Builder().body("""{"id":"song-1","fingerprint":{"algorithm":"chromaprint"}}""").build(),
+            )
+
+            assertNull(client.fetch("song-1").fingerprint)
+            assertNull(client.fetch("song-1").fingerprint)
+        }
+
+    @Test
     fun `a server error is reported with its status`() {
         server.enqueue(
             MockResponse

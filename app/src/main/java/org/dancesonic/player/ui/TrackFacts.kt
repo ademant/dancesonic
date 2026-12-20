@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.dancesonic.player.data.TrackDetail
+import org.dancesonic.player.data.db.recordingKey
 import org.dancesonic.player.playback.PlayerController
 import org.dancesonic.player.playback.TempoEstimate
 
@@ -138,15 +139,15 @@ internal fun TrackFacts(detail: TrackDetail) {
     }
 }
 
-/** The editable entries of a track, or a note why it cannot be edited (no MusicBrainz ID). */
+/** The editable entries of a track, or a note why it cannot be edited (no MusicBrainz ID and no resolved recording). */
 @Composable
 internal fun TrackEntries(
     detail: TrackDetail,
     libraryVm: LibraryViewModel,
 ) {
-    val mbid = detail.track.mbid
+    val mbid = detail.track.recordingKey
     if (mbid == null) {
-        Text("Cannot be edited: no MusicBrainz ID", style = MaterialTheme.typography.bodyLarge)
+        Text("Cannot be edited: no MusicBrainz ID or DanceBrainz match", style = MaterialTheme.typography.bodyLarge)
     } else {
         TrackDetailEditor(mbid, libraryVm)
     }
@@ -271,7 +272,7 @@ internal fun NowPlayingSheet(
                         TransportRow(player)
                         // The same tempo control as the player bar, so the tempo is at hand while the track is open.
                         TempoRow(playbackVm, playback.trackBpm)
-                        val mbid = current.track.mbid
+                        val mbid = current.track.recordingKey
                         if (settings.showRhythmTaps && mbid != null) {
                             RhythmTapPanel(
                                 mbid = mbid,

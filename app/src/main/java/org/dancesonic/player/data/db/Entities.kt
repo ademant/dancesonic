@@ -46,7 +46,7 @@ data class AlbumEntity(
             onDelete = ForeignKey.CASCADE,
         ),
     ],
-    indices = [Index("albumId"), Index("mbid")],
+    indices = [Index("albumId"), Index("mbid"), Index("recordingId")],
 )
 data class TrackEntity(
     @PrimaryKey val id: String,
@@ -55,7 +55,7 @@ data class TrackEntity(
     val title: String,
     val trackNumber: Int?,
     val durationSec: Int?,
-    /** Recording MusicBrainz ID; the primary key for DanceBrainz matching. Null when unknown. */
+    /** Recording MusicBrainz ID from the file's tags. Null when unknown; see [recordingKey]. */
     val mbid: String?,
     val syncedAt: Long,
     /** Tempo from the server's own library (folksonic). Null when the file has none; DanceBrainz is the fallback. */
@@ -82,7 +82,32 @@ data class TrackEntity(
     val trackPeak: Double? = null,
     /** Size of the audio file in bytes, from the server. Null when unknown; the cache then cannot tell a full file. */
     val sizeBytes: Long? = null,
+    /**
+     * The DanceBrainz recording a song without an [mbid] resolved to by its fingerprint (#188): an MBID, or a local id
+     * (see [isLocalRecordingId]). Null while unresolved. Kept on the device: the server never reports it.
+     */
+    val recordingId: String? = null,
+    /** SHA-256 of the fingerprint [recordingId] was resolved from, so a changed fingerprint is resolved again. */
+    val recordingFingerprint: String? = null,
+    /** When the fingerprint was last checked for [recordingId], in epoch milliseconds. Null when it is due now. */
+    val recordingCheckedAt: Long? = null,
 )
+
+/**
+ * The id DanceBrainz knows this track's recording by: the MBID from the file's tags, or else the id it resolved to
+ * (#188). Null when the track has neither, and then nothing of it can be read from or sent to DanceBrainz.
+ */
+val TrackEntity.recordingKey: String?
+    get() = mbid ?: recordingId
+
+/**
+ * True for a DanceBrainz local recording id: a version 8 UUID, which is never an MBID (MusicBrainz issues version 4).
+ * Such an id must not be linked to musicbrainz.org.
+ */
+fun isLocalRecordingId(id: String): Boolean = id.length == UUID_LENGTH && id[UUID_VERSION_INDEX] == '8'
+
+private const val UUID_LENGTH = 36
+private const val UUID_VERSION_INDEX = 14
 
 /** Tempos outside this range are not stored. DanceBrainz accepts exactly this range. */
 internal val TEMPO_RANGE = MIN_TEMPO_BPM..MAX_TEMPO_BPM
