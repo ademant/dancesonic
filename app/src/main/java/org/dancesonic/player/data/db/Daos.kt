@@ -103,7 +103,7 @@ interface TrackDao {
         """
         SELECT t.*, COALESCE(t.userBpm, t.bpm) AS tempoBpm
         FROM track t
-        WHERE t.mbid IN (
+        WHERE COALESCE(t.mbid, t.recordingId) IN (
             SELECT d.mbid FROM dance_metadata d
             WHERE d.danceTagId IN (:tagIds) OR (d.danceTagId = 0 AND d.danceType IN (:names))
         )
@@ -115,8 +115,58 @@ interface TrackDao {
         names: List<String>,
     ): Flow<List<TrackWithTempo>>
 
-    @Query("SELECT DISTINCT mbid FROM track WHERE mbid IS NOT NULL")
+    /** Every recording key in the library: the MBID, or the resolved recording id of a song without one (#188). */
+    @Query(
+        """
+        SELECT DISTINCT COALESCE(mbid, recordingId) AS recordingKey FROM track
+        WHERE COALESCE(mbid, recordingId) IS NOT NULL
+        """,
+    )
     suspend fun allMbids(): List<String>
+
+    /**
+     * Songs without an MBID whose recording should be resolved now (#188), those never checked first: never checked,
+     * unresolved and last checked before [unresolvedBefore], or resolved to a local id and last checked before
+     * [localBefore]. A song resolved to an MBID is checked again only when its file changes.
+     */
+    @Query(
+        """
+        SELECT id, title, artistName, durationSec, recordingId, recordingFingerprint FROM track
+        WHERE mbid IS NULL AND (
+            recordingCheckedAt IS NULL
+            OR (recordingId IS NULL AND recordingCheckedAt < :unresolvedBefore)
+            OR (substr(recordingId, 15, 1) = '8' AND recordingCheckedAt < :localBefore)
+        )
+        ORDER BY recordingCheckedAt IS NOT NULL, recordingCheckedAt
+        LIMIT :limit
+        """,
+    )
+    suspend fun recordingsDue(
+        unresolvedBefore: Long,
+        localBefore: Long,
+        limit: Int,
+    ): List<RecordingCandidate>
+
+    /** Stores the recording [id] resolved to from the fingerprint with hash [fingerprint]. */
+    @Query(
+        """
+        UPDATE track SET recordingId = :recordingId, recordingFingerprint = :fingerprint, recordingCheckedAt = :checkedAt
+        WHERE id = :id
+        """,
+    )
+    suspend fun setRecording(
+        id: String,
+        recordingId: String,
+        fingerprint: String,
+        checkedAt: Long,
+    )
+
+    /** Marks [id]'s recording as checked without a change, as when the server has no fingerprint for it yet. */
+    @Query("UPDATE track SET recordingCheckedAt = :checkedAt WHERE id = :id")
+    suspend fun markRecordingChecked(
+        id: String,
+        checkedAt: Long,
+    )
 
     /** The file size of every track that has one; emits again whenever the tracks change. */
     @Query("SELECT id, sizeBytes FROM track WHERE sizeBytes IS NOT NULL")
@@ -279,7 +329,7 @@ interface DanceMetadataDao {
         """
         SELECT DISTINCT d.danceTagId AS danceTagId, d.danceType AS danceType, t.id AS trackId
         FROM dance_metadata d
-        INNER JOIN track t ON t.mbid = d.mbid
+        INNER JOIN track t ON COALESCE(t.mbid, t.recordingId) = d.mbid
         """,
     )
     fun observeDanceTracks(): Flow<List<DanceTrackRow>>
@@ -487,4 +537,14 @@ interface WaveformDao {
 data class TrackSize(
     val id: String,
     val sizeBytes: Long,
+)
+
+/** A song without an MBID, with what resolving its recording needs (#188). */
+data class RecordingCandidate(
+    val id: String,
+    val title: String,
+    val artistName: String,
+    val durationSec: Int?,
+    val recordingId: String?,
+    val recordingFingerprint: String?,
 )

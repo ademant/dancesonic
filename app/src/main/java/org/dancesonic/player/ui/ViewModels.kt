@@ -46,6 +46,7 @@ import org.dancesonic.player.data.db.AlbumEntity
 import org.dancesonic.player.data.db.ChapterEntity
 import org.dancesonic.player.data.db.EditEntity
 import org.dancesonic.player.data.db.PlaylistItemRow
+import org.dancesonic.player.data.db.recordingKey
 import org.dancesonic.player.playback.TempoEstimate
 import org.dancesonic.player.security.ServerSettingsStore
 import org.dancesonic.player.subsonic.CleartextPolicy
@@ -552,7 +553,10 @@ class ConnectViewModel(
         viewModelScope.launch {
             try {
                 val result = container.library.scheduledSync(container.catalogClient(settings), CHECK_INTERVAL_MILLIS)
-                if (result != null) container.edits.flush()
+                if (result != null) {
+                    container.edits.flush()
+                    container.resolveRecordings()
+                }
                 _state.update { it.copy(busy = false, lastSync = result?.summary() ?: it.lastSync) }
             } catch (e: CancellationException) {
                 throw e
@@ -588,6 +592,7 @@ class ConnectViewModel(
                         }
                     }
                 container.edits.flush()
+                container.resolveRecordings()
                 _state.value = ConnectUiState(lastSync = result.summary(), status = notice)
             } catch (e: CancellationException) {
                 throw e
@@ -696,7 +701,7 @@ class LibraryViewModel(
     @OptIn(ExperimentalCoroutinesApi::class)
     val nowPlayingPreludeSeconds: StateFlow<Int?> =
         nowPlaying
-            .map { it?.track?.mbid }
+            .map { it?.track?.recordingKey }
             .distinctUntilChanged()
             .flatMapLatest { mbid -> if (mbid == null) flowOf(null) else container.preludes.observe(mbid) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
@@ -751,9 +756,10 @@ class LibraryViewModel(
 
     /** Sets the prelude of the track now playing to [seconds] from its start, through DanceBrainz. */
     fun setPrelude(seconds: Int) {
-        val mbid = nowPlaying.value?.track?.mbid
+        val mbid = nowPlaying.value?.track?.recordingKey
         if (mbid == null) {
-            _preludeMessage.value = "This recording has no MusicBrainz ID, so its prelude cannot be saved"
+            _preludeMessage.value =
+                "This recording has no MusicBrainz ID or DanceBrainz match, so its prelude cannot be saved"
             return
         }
         viewModelScope.launch {

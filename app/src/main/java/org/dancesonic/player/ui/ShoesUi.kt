@@ -39,7 +39,7 @@ internal fun shoesReason(
     signedIn: Boolean,
 ): String? =
     when {
-        mbid == null -> "Cannot be edited: no MusicBrainz ID"
+        mbid == null -> "Cannot be edited: no MusicBrainz ID or DanceBrainz match"
         !signedIn -> "Sign in to DanceBrainz to edit"
         else -> null
     }

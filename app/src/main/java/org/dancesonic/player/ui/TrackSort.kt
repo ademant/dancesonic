@@ -2,6 +2,7 @@ package org.dancesonic.player.ui
 
 import org.dancesonic.player.data.ShoesView
 import org.dancesonic.player.data.db.TrackWithTempo
+import org.dancesonic.player.data.db.recordingKey
 import kotlin.random.Random
 
 /**
@@ -63,7 +64,7 @@ private fun shoesKey(
     row: TrackWithTempo,
     shoes: Map<String, ShoesView>,
 ): Double? {
-    val mbid = row.track.mbid ?: return null
+    val mbid = row.track.recordingKey ?: return null
     val view = shoes[mbid] ?: return null
     return view.mine?.toDouble() ?: view.median
 }

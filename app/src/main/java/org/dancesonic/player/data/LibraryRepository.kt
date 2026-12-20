@@ -26,6 +26,7 @@ import org.dancesonic.player.data.db.DanceSonicDatabase
 import org.dancesonic.player.data.db.TEMPO_RANGE
 import org.dancesonic.player.data.db.TrackEntity
 import org.dancesonic.player.data.db.TrackWithTempo
+import org.dancesonic.player.data.db.recordingKey
 import org.dancesonic.player.data.db.userBarShape
 import org.dancesonic.player.data.db.withUserBarShape
 import org.dancesonic.player.subsonic.AlbumDto
@@ -120,7 +121,7 @@ class LibraryRepository(
         val row = db.trackDao().getAllWithTempo(listOf(id)).firstOrNull() ?: return null
         val track = row.track
         val albumName = db.albumDao().get(track.albumId)?.name
-        val danceTypes = track.mbid?.let { db.danceMetadataDao().danceTypesFor(it) }.orEmpty()
+        val danceTypes = track.recordingKey?.let { db.danceMetadataDao().danceTypesFor(it) }.orEmpty()
         return TrackDetail(
             track,
             albumName,
@@ -312,11 +313,11 @@ class LibraryRepository(
                     trackPeak = song.replayGain?.trackPeak,
                     sizeBytes = song.size?.takeIf { it > 0 },
                 ).withUserBarShape(if (accountBpm == null) null else song.userBpmPattern?.toBarShape())
-                    .withStoredUserBpm(current)
+                    .withStoredLocalState(current)
             if (current.copy(syncedAt = now) != fresh) {
                 db.trackDao().upsertAll(listOf(fresh))
             }
-            fresh.mbid?.takeIf { it != stored.mbid }?.let { refreshDanceMetadata(listOf(it)) }
+            fresh.recordingKey?.takeIf { it != stored.recordingKey }?.let { refreshDanceMetadata(listOf(it)) }
         }
     }
 
@@ -622,7 +623,7 @@ class LibraryRepository(
             }
             // Only songs that differ are written; songs the server no longer lists for this album are removed.
             val stored = trackDao.forAlbum(albumRow.id).associateBy { it.id }
-            val rows = songRows.map { it.withStoredUserBpm(stored[it.id]) }
+            val rows = songRows.map { it.withStoredLocalState(stored[it.id]) }
             val changed = rows.filter { stored[it.id]?.copy(syncedAt = it.syncedAt) != it }
             val removed = stored.keys - rows.mapTo(mutableSetOf()) { it.id }
             removed.toList().chunked(WRITE_BATCH_SIZE).forEach { trackDao.deleteByIds(it) }
@@ -649,7 +650,7 @@ class LibraryRepository(
 
         val changedArtists = fetched.artists.filter { storedArtists[it.id]?.copy(syncedAt = it.syncedAt) != it }
         val changedAlbums = fetched.albums.filter { storedAlbums[it.id]?.copy(syncedAt = it.syncedAt) != it }
-        val tracks = fetched.tracks.map { it.withStoredUserBpm(storedTracks[it.id]) }
+        val tracks = fetched.tracks.map { it.withStoredLocalState(storedTracks[it.id]) }
         val changedTracks = tracks.filter { storedTracks[it.id]?.copy(syncedAt = it.syncedAt) != it }
 
         val staleTrackIds = storedTracks.keys - tracks.mapTo(mutableSetOf()) { it.id }
