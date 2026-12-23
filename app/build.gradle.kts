@@ -124,6 +124,10 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.play.services.code.scanner)
     implementation(libs.zxing.core)
+    // The in-app QR scanner for phones without Google Play services (#190): camera preview and frames.
+    implementation(libs.camerax.camera2)
+    implementation(libs.camerax.lifecycle)
+    implementation(libs.camerax.view)
     implementation(libs.serialization.json)
     implementation(libs.coroutines.core)
     implementation(libs.coroutines.android)

@@ -56,7 +56,7 @@ class ConnectFormStateTest {
 
     private fun ComposeUiTest.showApiKeyForm() {
         val vm = host.create { ConnectViewModel(container) }
-        setContent { ConnectScreen(vm) }
+        setContent { WithTestQrScanner { ConnectScreen(vm) } }
         // The first node with this text is the method chip; the field's label comes later in the layout.
         onAllNodes(hasText("API key"))[0].performClick()
     }

@@ -8,6 +8,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import org.dancesonic.player.ui.DanceSonicRoot
 import org.dancesonic.player.ui.DanceSonicTheme
+import org.dancesonic.player.ui.WithQrScanner
 import org.dancesonic.player.ui.applySystemBars
 
 class MainActivity : ComponentActivity() {
@@ -20,7 +21,7 @@ class MainActivity : ComponentActivity() {
             // The system bar icons follow the theme when the device switches between light and dark (#132).
             LaunchedEffect(dark) { applySystemBars(dark) }
             DanceSonicTheme(dark = dark) {
-                DanceSonicRoot(container)
+                WithQrScanner { DanceSonicRoot(container) }
             }
         }
     }

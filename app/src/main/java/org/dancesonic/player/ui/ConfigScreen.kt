@@ -33,7 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -173,8 +172,8 @@ private fun ColumnScope.ReenterConnection(
     state: ConnectUiState,
     allowCleartext: Boolean,
 ) {
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val scanner = LocalQrScanner.current
     val localNetwork = rememberLocalNetworkRequest()
     var address by rememberSaveable {
         mutableStateOf(
@@ -193,7 +192,7 @@ private fun ColumnScope.ReenterConnection(
         style = MaterialTheme.typography.bodySmall,
     )
     Button(
-        onClick = { scope.launch { vm.scanAndConnect(context, localNetwork) } },
+        onClick = { scope.launch { vm.scanAndConnect(scanner, localNetwork) } },
         enabled = !state.busy,
         modifier = Modifier.fillMaxWidth(),
     ) { Text("Scan code") }
@@ -351,8 +350,8 @@ private fun DanceBrainzSection(danceVm: DanceBrainzViewModel) {
     var address by rememberSaveable { mutableStateOf(danceVm.baseUrl.value.toString()) }
     // Not saved: the pasted token never reaches the saved-instance state.
     var token by remember { mutableStateOf("") }
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val scanner = LocalQrScanner.current
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Server: $url")
@@ -402,7 +401,7 @@ private fun DanceBrainzSection(danceVm: DanceBrainzViewModel) {
             )
             Button(
                 onClick = {
-                    scope.launch { danceVm.scanAndSignIn(context) }
+                    scope.launch { danceVm.scanAndSignIn(scanner) }
                 },
                 enabled = !state.busy,
                 modifier = Modifier.fillMaxWidth(),

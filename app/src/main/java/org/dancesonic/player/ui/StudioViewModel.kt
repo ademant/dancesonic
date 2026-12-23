@@ -42,6 +42,11 @@ class StudioViewModel(
     private val _state = MutableStateFlow(StudioUiState())
     val state: StateFlow<StudioUiState> = _state.asStateFlow()
 
+    /** Shows [message] as the Studio section's error, as when a code could not be scanned. */
+    fun reportError(message: String) {
+        _state.value = StudioUiState(error = message)
+    }
+
     /** Pairs with the Studio that shows [code]. The phone is accepted in Studio; this waits for that answer. */
     fun pair(
         code: String,
