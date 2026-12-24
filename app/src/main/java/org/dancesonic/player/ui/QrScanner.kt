@@ -1,6 +1,8 @@
 package org.dancesonic.player.ui
 
+import android.Manifest
 import android.content.Context
+import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,6 +54,8 @@ class PendingCameraScan internal constructor(
 class QrScanner(
     val playServicesAvailable: Boolean,
     private val playScan: suspend () -> String?,
+    /** Gives the camera permission back after an in-app scan that had it (#192). */
+    private val releaseCamera: () -> Unit = {},
 ) {
     /** The in-app scan the camera dialog should serve, or null. Read by [CameraScanHost]. */
     var pending: PendingCameraScan? by mutableStateOf(null)
@@ -87,8 +91,8 @@ class QrScanner(
                 cont.invokeOnCancellation { if (pending === scan) pending = null }
             }
         return when (result) {
-            is CameraScanResult.Code -> result.value
-            CameraScanResult.Cancelled -> null
+            is CameraScanResult.Code -> result.value.also { releaseCamera() }
+            CameraScanResult.Cancelled -> null.also { releaseCamera() }
             CameraScanResult.CameraRefused -> throw QrScanException(CAMERA_REFUSED)
         }
     }
@@ -108,7 +112,25 @@ val LocalQrScanner = staticCompositionLocalOf<QrScanner> { error("No QrScanner p
 @Composable
 fun rememberQrScanner(): QrScanner {
     val context = LocalContext.current.applicationContext
-    return remember { QrScanner(hasPlayServices(context)) { scanQrCode(context) } }
+    return remember {
+        QrScanner(
+            playServicesAvailable = hasPlayServices(context),
+            playScan = { scanQrCode(context) },
+            releaseCamera = { releaseCameraPermission(context) },
+        )
+    }
+}
+
+/**
+ * Gives the camera permission back (#192): the app needs it only to read one code. Android takes it back once the app
+ * has left the foreground and nothing of it runs, and then ends the app's process, as it does for an "Only this time"
+ * grant; playback keeps the app running until it stops. Does nothing when the permission is gone already. Android 10
+ * to 12 have no such call: there the permission stays until the user removes it.
+ */
+internal fun releaseCameraPermission(context: Context) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        context.revokeSelfPermissionOnKill(Manifest.permission.CAMERA)
+    }
 }
 
 /** True when Google Play services can run Google's code scanner. A check on the phone only; nothing is sent. */

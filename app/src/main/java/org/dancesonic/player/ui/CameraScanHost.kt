@@ -56,8 +56,8 @@ fun WithQrScanner(content: @Composable () -> Unit) {
 
 /**
  * Serves [scanner]'s in-app scans (#190): asks for the camera when a scan starts, unless it is allowed already, then
- * shows the camera until a code is read or the user closes it. Android offers "Only this time" in its prompt, so the
- * permission can end with the scan. Shows nothing while no scan waits.
+ * shows the camera until a code is read or the user closes it. The scanner gives the permission back afterwards (#192),
+ * and Android offers "Only this time" in its prompt. Shows nothing while no scan waits.
  */
 @Composable
 fun CameraScanHost(scanner: QrScanner) {
