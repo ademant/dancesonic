@@ -27,6 +27,14 @@
     <uses-feature
         android:name="android.hardware.bluetooth_le"
         android:required="false" />
+    <!--
+        Only for scanning a pairing code on a phone without Google Play services (#190), asked when the scan starts.
+        Elsewhere Google's code scanner runs in Play services and the app never asks.
+    -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
 
     <application
         android:name=".DanceSonicApp"

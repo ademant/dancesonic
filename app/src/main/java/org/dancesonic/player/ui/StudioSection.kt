@@ -46,6 +46,7 @@ internal fun StudioSection(vm: StudioViewModel) {
     val lastActive by vm.lastActive.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val scanner = LocalQrScanner.current
     var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
     val permissions =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -90,8 +91,12 @@ internal fun StudioSection(vm: StudioViewModel) {
             onClick = {
                 withBluetooth {
                     scope.launch {
-                        val code = scanQrCode(context.applicationContext)
-                        if (code != null) vm.pair(code, Build.MODEL ?: "Phone")
+                        try {
+                            val code = scanner.scan()
+                            if (code != null) vm.pair(code, Build.MODEL ?: "Phone")
+                        } catch (e: QrScanException) {
+                            vm.reportError(e.message.orEmpty())
+                        }
                     }
                 }
             },

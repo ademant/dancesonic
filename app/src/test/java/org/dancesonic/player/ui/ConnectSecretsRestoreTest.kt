@@ -54,7 +54,7 @@ class ConnectSecretsRestoreTest {
         runComposeUiTest {
             val vm = host.create { ConnectViewModel(container) }
             val restorer = StateRestorationTester(this)
-            restorer.setContent { ConnectScreen(vm) }
+            restorer.setContent { WithTestQrScanner { ConnectScreen(vm) } }
 
             // The first node with this text is the method chip; the field's label comes later in the layout.
             onAllNodes(hasText("API key"))[0].performClick()

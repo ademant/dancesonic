@@ -57,7 +57,12 @@ class ConnectScreenThemeTest {
         var range = 0f to 0f
         runComposeUiTest {
             val vm = host.create { ConnectViewModel(container) }
-            setContent { DanceSonicTheme(dark = dark, dynamicColor = false) { ConnectScreen(vm) } }
+            setContent {
+                DanceSonicTheme(
+                    dark = dark,
+                    dynamicColor = false,
+                ) { WithTestQrScanner { ConnectScreen(vm) } }
+            }
 
             val pixels = onNodeWithText("Connect to your server").captureToImage().toPixelMap()
             val values =

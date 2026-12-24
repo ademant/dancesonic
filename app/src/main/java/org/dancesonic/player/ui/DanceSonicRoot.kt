@@ -57,7 +57,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -222,8 +221,8 @@ private fun ConnectForm(
     state: ConnectUiState,
     allowCleartext: Boolean,
 ) {
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val scanner = LocalQrScanner.current
     val localNetwork = rememberLocalNetworkRequest()
     var method by rememberSaveable { mutableStateOf(ConnectMethod.Qr) }
     var address by rememberSaveable { mutableStateOf("https://") }
@@ -257,7 +256,7 @@ private fun ConnectForm(
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Button(
-                    onClick = { scope.launch { vm.scanAndConnect(context, localNetwork) } },
+                    onClick = { scope.launch { vm.scanAndConnect(scanner, localNetwork) } },
                     enabled = !state.busy,
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("Scan pairing code") }
