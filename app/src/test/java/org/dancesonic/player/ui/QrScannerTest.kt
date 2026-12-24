@@ -13,7 +13,7 @@ class QrScannerTest {
     @Test
     fun `with Play services the Google scanner is used and the camera is never asked for`() =
         runTest {
-            val scanner = QrScanner(playServicesAvailable = true) { "code-1" }
+            val scanner = QrScanner(playServicesAvailable = true, playScan = { "code-1" })
 
             assertEquals("code-1", scanner.scan())
             assertNull(scanner.pending)
@@ -22,7 +22,7 @@ class QrScannerTest {
     @Test
     fun `a Google scanner that fails says how to go on`() =
         runTest {
-            val scanner = QrScanner(playServicesAvailable = true) { error("module not downloaded") }
+            val scanner = QrScanner(playServicesAvailable = true, playScan = { error("module not downloaded") })
 
             val failure = runCatching { scanner.scan() }.exceptionOrNull()
 
@@ -98,5 +98,43 @@ class QrScannerTest {
             assertNull(scanner.pending)
         }
 
-    private fun cameraScanner() = QrScanner(playServicesAvailable = false) { error("Play services is not used") }
+    @Test
+    fun `the camera is given back after a code is read and after a cancelled scan`() =
+        runTest {
+            var released = 0
+            val scanner =
+                QrScanner(playServicesAvailable = false, playScan = { null }, releaseCamera = { released++ })
+
+            val read = async { scanner.scan() }
+            runCurrent()
+            scanner.finish(CameraScanResult.Code("code-4"))
+            read.await()
+            assertEquals(1, released)
+
+            val cancelled = async { scanner.scan() }
+            runCurrent()
+            scanner.finish(CameraScanResult.Cancelled)
+            cancelled.await()
+            assertEquals(2, released)
+        }
+
+    @Test
+    fun `nothing is given back when the camera was refused or Google's scanner was used`() =
+        runTest {
+            var released = 0
+            val camera = QrScanner(playServicesAvailable = false, playScan = { null }, releaseCamera = { released++ })
+            val refused = async { runCatching { camera.scan() } }
+            runCurrent()
+            camera.finish(CameraScanResult.CameraRefused)
+            refused.await()
+
+            QrScanner(playServicesAvailable = true, playScan = { "code-5" }, releaseCamera = { released++ }).scan()
+
+            assertEquals(0, released)
+        }
+
+    private fun cameraScanner() =
+        QrScanner(playServicesAvailable = false, playScan = {
+            error("Play services is not used")
+        })
 }
