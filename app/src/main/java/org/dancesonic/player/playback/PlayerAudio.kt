@@ -21,5 +21,11 @@ internal fun ExoPlayer.Builder.withMusicAudio(): ExoPlayer.Builder =
     setAudioAttributes(MUSIC_AUDIO, HANDLE_AUDIO_FOCUS)
         .setHandleAudioBecomingNoisy(true)
 
+/**
+ * Holds a Wi-Fi and a CPU wake lock while the player plays or buffers, so a stream does not stall when the screen is
+ * off and the phone would otherwise let Wi-Fi sleep. Media3 drops the locks while paused or stopped.
+ */
+internal fun ExoPlayer.Builder.withStreamingWakeLock(): ExoPlayer.Builder = setWakeMode(C.WAKE_MODE_NETWORK)
+
 /** Named so the call above says what its `true` means; Java methods take no named arguments. */
 private const val HANDLE_AUDIO_FOCUS = true

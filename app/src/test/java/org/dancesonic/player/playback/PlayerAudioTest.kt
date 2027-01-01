@@ -4,6 +4,7 @@ import androidx.media3.common.C
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -17,6 +18,18 @@ class PlayerAudioTest {
     fun `the player plays music for media`() {
         assertEquals(C.USAGE_MEDIA, MUSIC_AUDIO.usage)
         assertEquals(C.AUDIO_CONTENT_TYPE_MUSIC, MUSIC_AUDIO.contentType)
+    }
+
+    @Test
+    fun `the app may hold the wake lock the streaming player needs`() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val requested =
+            context.packageManager
+                .getPackageInfo(context.packageName, android.content.pm.PackageManager.GET_PERMISSIONS)
+                .requestedPermissions
+                .orEmpty()
+
+        assertTrue(android.Manifest.permission.WAKE_LOCK in requested)
     }
 
     @Test
