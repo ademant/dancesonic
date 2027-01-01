@@ -97,6 +97,10 @@ class LibraryRepository(
     /** Tracks of an album with their tempo: the server's tempo, or DanceBrainz's when the server has none. */
     fun tracksWithTempo(albumId: String): Flow<List<TrackWithTempo>> = db.trackDao().observeByAlbumWithTempo(albumId)
 
+    /** All tracks of an artist's albums with their tempo, album after album, for playing the artist as one queue. */
+    fun artistTracksWithTempo(artistId: String): Flow<List<TrackWithTempo>> =
+        db.trackDao().observeByArtistWithTempo(artistId)
+
     /** Tracks by id with their tempo, for playing a playlist. */
     suspend fun tracksWithTempoFor(ids: List<String>): List<TrackWithTempo> = db.trackDao().getAllWithTempo(ids)
 

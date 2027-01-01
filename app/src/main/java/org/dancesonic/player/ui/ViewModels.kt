@@ -673,6 +673,8 @@ class LibraryViewModel(
 
     fun tracks(albumId: String) = container.library.tracksWithTempo(albumId)
 
+    fun artistTracks(artistId: String) = container.library.artistTracksWithTempo(artistId)
+
     fun tracksForDances(scope: DanceScope) = container.library.tracksForDances(scope)
 
     /** Scroll positions of the library lists, kept while the app runs. */
