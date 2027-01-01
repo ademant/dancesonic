@@ -7,6 +7,7 @@ import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.TransferListener
+import androidx.media3.datasource.cache.CacheDataSink
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.ContentMetadata
 import androidx.media3.datasource.cache.ContentMetadataMutations
@@ -77,6 +78,9 @@ class AudioCache(
             // Block-on-cache makes a reader wait for a download already in progress for the same bytes, instead of
             // opening a second connection to the server for them.
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR or CacheDataSource.FLAG_BLOCK_ON_CACHE)
+            // A waiting reader gets no byte until the download has written a whole block to disk. Media3's blocks
+            // are 5 MiB; smaller ones let a track that is already being downloaded start within a second or so.
+            .setCacheWriteDataSinkFactory(CacheDataSink.Factory().setCache(cache).setFragmentSize(WRITE_BLOCK_BYTES))
 
     /**
      * Reads a track from the cache only. A byte the cache lacks is an error, never a download, so whatever reads
@@ -112,11 +116,14 @@ class AudioCache(
         rememberLength(key, size)
         // Unbounded, like the player's first request: the cache learns the track's total length from the response,
         // and later unbounded reads are then served from disk.
+        // In blocks, as the player writes: without the flag the whole track went to disk as one file, and the
+        // player, waiting for the same track, did not start until all of it had arrived.
         val spec =
             DataSpec
                 .Builder()
                 .setUri(uri)
                 .setKey(key)
+                .setFlags(DataSpec.FLAG_ALLOW_CACHE_FRAGMENTATION)
                 .build()
         val source = cachingFactory(upstream).createDataSource()
         try {
@@ -150,6 +157,9 @@ class AudioCache(
         const val DEFAULT_MAX_BYTES: Long = 2L * 1024 * 1024 * 1024
         private const val DIRECTORY = "audio"
         private const val PREFETCH_BUFFER_BYTES = 64 * 1024
+
+        /** Size of the blocks a download writes to disk; a reader waiting for the same track gets each as it lands. */
+        internal const val WRITE_BLOCK_BYTES: Long = 512L * 1024
     }
 }
 

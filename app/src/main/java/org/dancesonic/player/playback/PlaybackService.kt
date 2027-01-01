@@ -1,5 +1,6 @@
 package org.dancesonic.player.playback
 
+import android.os.Handler
 import android.os.Process
 import android.util.Log
 import androidx.media3.common.C
@@ -23,6 +24,7 @@ import org.dancesonic.player.playback.stretch.StretchRenderersFactory
 @UnstableApi
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
+    private var recovery: ErrorRecovery? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -38,7 +40,7 @@ class PlaybackService : MediaSessionService() {
                             sizeOf = container.streamLengths::sizeOf,
                         ),
                     ),
-                )
+                ).setLoadErrorHandlingPolicy(StreamLoadErrorPolicy())
         val tracker = StreamTracker()
         val onsets = container.onsetCache
         val player =
@@ -46,8 +48,16 @@ class PlaybackService : MediaSessionService() {
                 .Builder(this, StretchRenderersFactory(this, tracker, onsets::onsetsFor))
                 .setMediaSourceFactory(mediaSourceFactory)
                 .withMusicAudio()
+                .withStreamingWakeLock()
                 .build()
         player.addListener(QueueFollower(tracker, onsets, container::prepareUpcoming))
+        val handler = Handler(player.applicationLooper)
+        recovery =
+            ErrorRecovery(
+                PlayerRecoveryTarget(player),
+                schedule = { delayMs, step -> handler.postDelayed(step, delayMs) },
+                cancel = { step -> handler.removeCallbacks(step) },
+            ).also { player.addListener(it) }
         val mediaSession =
             MediaSession
                 .Builder(this, player)
@@ -134,6 +144,8 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         (application as DanceSonicApp).container.playOn.detach()
+        recovery?.release()
+        recovery = null
         session?.let { mediaSession ->
             mediaSession.player.release()
             mediaSession.release()

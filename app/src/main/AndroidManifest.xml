@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The player keeps Wi-Fi and the CPU awake while it streams, so playback does not stall with the screen off. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Android 17: private servers and Studio on the local network (#124). Asked for only when one is used. -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <!-- Lets offline downloads wait for an unmetered connection. Reads the network type only. -->
