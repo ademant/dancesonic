@@ -85,6 +85,21 @@ interface TrackDao {
     )
     fun observeByAlbumWithTempo(albumId: String): Flow<List<TrackWithTempo>>
 
+    /**
+     * Every track of an artist's albums with its tempo, as [observeByAlbumWithTempo]: album by album in the order the
+     * artist's album list shows them, each album's tracks in their own order. Played as one queue from the artist.
+     */
+    @Query(
+        """
+        SELECT t.*, COALESCE(t.userBpm, t.bpm) AS tempoBpm
+        FROM track t
+        JOIN album a ON a.id = t.albumId
+        WHERE a.artistId = :artistId
+        ORDER BY a.year, a.name COLLATE NOCASE, a.id, t.trackNumber, t.title COLLATE NOCASE
+        """,
+    )
+    fun observeByArtistWithTempo(artistId: String): Flow<List<TrackWithTempo>>
+
     /** The given tracks with their tempo, for playing a playlist. */
     @Query(
         """

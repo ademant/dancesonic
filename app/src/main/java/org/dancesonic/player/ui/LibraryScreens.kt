@@ -45,15 +45,20 @@ import org.dancesonic.player.data.db.TrackWithTempo
 import org.dancesonic.player.data.db.recordingKey
 import org.dancesonic.player.playback.PlayerController
 
-/** Library hierarchy: Artist → Release → Track. Back navigates up one level. */
+/**
+ * Library hierarchy: Artist → Release → Track. Back navigates up one level. An open artist or album has Play beside
+ * its path: an album plays its tracks; an artist plays all its albums, one after the other, as one queue.
+ */
 @Composable
-@Suppress("LongParameterList") // One view model per section of the screen; the root is the only caller.
+@Suppress("LongParameterList", "LongMethod") // One view model per section; the root is the only caller.
 fun LibraryScreen(
     vm: LibraryViewModel,
     player: PlayerController,
     playlistVm: PlaylistViewModel,
     connectVm: ConnectViewModel,
     onOpenConfig: () -> Unit = {},
+    // Starts a list at an index as the new queue. A parameter so tests can see what Play and a row tap start.
+    play: (List<TrackWithTempo>, Int) -> Unit = player::play,
 ) {
     var artistId by rememberSaveable { mutableStateOf<String?>(null) }
     var albumId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -82,18 +87,18 @@ fun LibraryScreen(
     Column(Modifier.fillMaxSize()) {
         LibraryToolbar(connectVm, onOpenConfig)
         HorizontalDivider()
-        // At the root the header already says "Library"; the path only helps once there is a level to go back to.
-        if (openArtist != null) Breadcrumbs(crumbs)
+        // At the root the header already says "Library"; the path and Play only appear once an artist is open.
         when {
             openAlbum != null ->
                 key(openAlbum) {
                     val tracks by remember(openAlbum) { vm.tracks(openAlbum) }.collectAsStateWithLifecycle(emptyList())
+                    PlayAllBar(crumbs, canPlay = tracks.isNotEmpty(), onPlayAll = { play(tracks, 0) })
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
                         KeepOfflineToggle(KeptKind.ALBUM, openAlbum, vm.keptCollections)
                     }
                     TrackList(
                         tracks = tracks,
-                        onPlay = { index -> player.play(tracks, index) },
+                        onPlay = { index -> play(tracks, index) },
                         playlistVm = playlistVm,
                         libraryVm = vm,
                         listState = keptListState(vm, "tracks:$openAlbum"),
@@ -105,6 +110,14 @@ fun LibraryScreen(
                     val albums by remember(
                         openArtist,
                     ) { vm.albums(openArtist) }.collectAsStateWithLifecycle(emptyList())
+                    val artistTracks by remember(openArtist) {
+                        vm.artistTracks(openArtist)
+                    }.collectAsStateWithLifecycle(emptyList())
+                    PlayAllBar(
+                        crumbs,
+                        canPlay = artistTracks.isNotEmpty(),
+                        onPlayAll = { play(artistTracks, 0) },
+                    )
                     AlbumList(
                         albums,
                         onOpen = { albumId = it.id },
@@ -252,12 +265,26 @@ internal fun DanceTracksBar(
     onPlayAll: () -> Unit,
     onSort: (TrackSort) -> Unit,
 ) {
+    PlayAllBar(crumbs, canPlay, onPlayAll) { TrackSortButton(sort, onSort) }
+}
+
+/**
+ * The path back, then Play on the right, and [trailing] after it. Play starts the whole list from its first track as
+ * the new queue, whatever the player holds now; it is off while there is nothing to play.
+ */
+@Composable
+internal fun PlayAllBar(
+    crumbs: List<Crumb>,
+    canPlay: Boolean,
+    onPlayAll: () -> Unit,
+    trailing: @Composable () -> Unit = {},
+) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) { Breadcrumbs(crumbs) }
         TextButton(onClick = onPlayAll, enabled = canPlay) {
             Text("Play", style = MaterialTheme.typography.labelMedium)
         }
-        TrackSortButton(sort, onSort)
+        trailing()
     }
 }
 
