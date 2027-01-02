@@ -170,8 +170,9 @@ data class ReplayGainDto(
 )
 
 /**
- * The bar shape folksonic stores with a personal tempo (`tinysonicUserBpmPattern`): beats per bar, the tapped beats,
- * and where each tapped beat after the first falls as a fraction of the bar, with its spread.
+ * The bar shape folksonic stores with a personal tempo (`tinysonicUserBpmPattern`): beats per bar, the tapped steps,
+ * and where each tapped step after the first falls as a fraction of the bar, with its spread. [stepsPerBeat] is 2 for
+ * half-beat steps (version 2, folksonic#230) and missing for whole beats.
  */
 @Serializable
 data class UserBpmPatternDto(
@@ -179,7 +180,8 @@ data class UserBpmPatternDto(
     val tapped: List<Int>? = null,
     val positions: List<Double>? = null,
     val positionDeviations: List<Double>? = null,
+    val stepsPerBeat: Int? = null,
 ) {
     /** The shape, or null when any part is missing or out of range. */
-    fun toBarShape(): BarShape? = BarShape.of(beatsPerBar, tapped, positions, positionDeviations)
+    fun toBarShape(): BarShape? = BarShape.of(beatsPerBar, tapped, positions, positionDeviations, stepsPerBeat)
 }

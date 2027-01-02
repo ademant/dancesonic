@@ -95,6 +95,28 @@ class UserBpmReporterTest {
             assertEquals("1,3", url.queryParameter("tapped"))
             assertEquals("0.62", url.queryParameter("positions"))
             assertEquals("0.02", url.queryParameter("positionDeviations"))
+            assertNull("a whole-beat shape stays a version 1 request", url.queryParameter("stepsPerBeat"))
+        }
+
+    @Test
+    fun `a half-beat shape is sent with its steps per beat`() =
+        runBlocking<Unit> {
+            server.enqueueJson(OK)
+            val pattern = TapPattern.GAVOTTE_FOUR_AND_HALF
+            val shape = BarShape(pattern, pattern.evenPositions(), List(8) { 0.01 })
+            UserBpmReporter(server.settings, server.http).set("s-1", 120, 1.5, shape)
+
+            val url = server.server.takeRequest().url
+            assertEquals("8", url.queryParameter("beatsPerBar"))
+            assertEquals("2", url.queryParameter("stepsPerBeat"))
+            assertEquals("1,3,5,7,8,9,11,13,15", url.queryParameter("tapped"))
+            assertEquals(2, UserBpmReporter.patternVersionFor(shape))
+            assertEquals(
+                1,
+                UserBpmReporter.patternVersionFor(
+                    BarShape(TapPattern.ONE_AND_THREE_IN_THREE, listOf(0.62), listOf(0.02)),
+                ),
+            )
         }
 
     @Test

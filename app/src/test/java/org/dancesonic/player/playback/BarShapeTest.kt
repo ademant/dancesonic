@@ -53,10 +53,10 @@ class BarShapeTest {
     fun `beats between taps wrap into the next bar`() {
         val pattern = TapPattern.ONE_AND_THREE_IN_THREE
 
-        assertEquals(2, pattern.beatsAfter(0))
-        assertEquals(1, pattern.beatsAfter(1))
-        assertEquals(2, pattern.beatsAfter(2))
-        assertEquals(3, TapPattern.BARS_OF_THREE.beatsAfter(0))
-        assertEquals(1, TapPattern.EVERY_BEAT.beatsAfter(5))
+        assertEquals(2, pattern.stepsAfter(0))
+        assertEquals(1, pattern.stepsAfter(1))
+        assertEquals(2, pattern.stepsAfter(2))
+        assertEquals(3, TapPattern.BARS_OF_THREE.stepsAfter(0))
+        assertEquals(1, TapPattern.EVERY_BEAT.stepsAfter(5))
     }
 }

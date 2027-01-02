@@ -23,8 +23,9 @@ class UserBpmReporter(
 
     /**
      * Stores [bpm] and the spread of its taps for [songId], or clears both when [bpm] is null. [barShape] is sent with
-     * the tempo only when given; pass it only to a server that advertises [PATTERN_EXTENSION], because folksonic
-     * clears a stored shape that a request leaves out. Throws [SubsonicException] on failure.
+     * the tempo only when given; pass it only to a server that advertises [PATTERN_EXTENSION] at
+     * [patternVersionFor] the shape, because folksonic clears a stored shape that a request leaves out and rejects
+     * parameters it does not know. Throws [SubsonicException] on failure.
      */
     suspend fun set(
         songId: String,
@@ -61,6 +62,13 @@ class UserBpmReporter(
     companion object {
         /** The folksonic extension that stores a bar shape with the personal tempo (folksonic#228). */
         const val PATTERN_EXTENSION = "tinysonicUserBpmPattern"
+
+        /** The [PATTERN_EXTENSION] version that adds half-beat steps (folksonic#230). */
+        const val HALF_BEAT_PATTERN_VERSION = 2
+
+        /** The [PATTERN_EXTENSION] version a server needs to store [shape]: 2 for half-beat steps, else 1. */
+        fun patternVersionFor(shape: BarShape): Int =
+            if (shape.pattern.stepsPerBeat > 1) HALF_BEAT_PATTERN_VERSION else 1
     }
 }
 
@@ -75,11 +83,15 @@ internal interface UserBpmService {
     ): SubsonicEnvelope
 }
 
-/** The `setUserBpm` parameters of `tinysonicUserBpmPattern` for [shape] (folksonic#228). */
+/**
+ * The `setUserBpm` parameters of `tinysonicUserBpmPattern` for [shape] (folksonic#228). `stepsPerBeat` is sent only
+ * for half-beat steps (version 2, folksonic#230), so a whole-beat shape stays a valid version 1 request.
+ */
 internal fun patternQuery(shape: BarShape): Map<String, String> =
-    mapOf(
-        "beatsPerBar" to shape.pattern.beatsPerBar.toString(),
-        "tapped" to shape.tappedText(),
-        "positions" to shape.positionsText(),
-        "positionDeviations" to shape.positionDeviationsText(),
-    )
+    buildMap {
+        put("beatsPerBar", shape.pattern.beatsPerBar.toString())
+        shape.stepsPerBeatOrNull()?.let { put("stepsPerBeat", it.toString()) }
+        put("tapped", shape.tappedText())
+        put("positions", shape.positionsText())
+        put("positionDeviations", shape.positionDeviationsText())
+    }

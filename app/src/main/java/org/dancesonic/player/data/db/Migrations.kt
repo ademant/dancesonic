@@ -371,3 +371,17 @@ val MIGRATION_21_22 =
 
 private const val FROM_21 = 21
 private const val TO_22 = 22
+
+/**
+ * Adds the steps per beat of a tapped bar shape (#172): 2 when its tapped values are half-beat steps, as for a
+ * gavotte's offbeat. Every stored shape counts whole beats, so the column starts null, which means 1.
+ */
+val MIGRATION_22_23 =
+    object : Migration(FROM_22, TO_23) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `track` ADD COLUMN `userStepsPerBeat` INTEGER")
+        }
+    }
+
+private const val FROM_22 = 22
+private const val TO_23 = 23

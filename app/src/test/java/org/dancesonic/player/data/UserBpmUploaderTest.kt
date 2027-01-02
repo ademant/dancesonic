@@ -15,6 +15,7 @@ import org.dancesonic.player.subsonic.UserBpmReporter
 import org.dancesonic.player.testsupport.TestSubsonicServer
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -204,6 +205,54 @@ class UserBpmUploaderTest {
             assertEquals(0, server.server.requestCount)
         }
 
+    @Test
+    fun `a half-beat shape goes to a server with pattern version 2, with its steps per beat`() =
+        runTest {
+            seed("s-1", 120, 1.5, GAVOTTE)
+            server.advertised = server.advertised + UserBpmReporter.PATTERN_EXTENSION
+            server.versions = mapOf(UserBpmReporter.PATTERN_EXTENSION to listOf(1, 2))
+            server.enqueueJson(song("s-1"))
+            server.enqueueJson(OK)
+
+            val result = uploader().upload(server.settings)
+
+            assertEquals(UserBpmUploadResult(sent = 1, skipped = 0, failed = 0), result)
+            val written = takeNonExtensionRequests(2).last().url
+            assertEquals("2", written.queryParameter("stepsPerBeat"))
+            assertEquals("1,3,5,6,7,9,11,13,15", written.queryParameter("tapped"))
+        }
+
+    @Test
+    fun `a server with pattern version 1 gets the tempo of a half-beat shape but not the shape`() =
+        runTest {
+            seed("s-1", 120, 1.5, GAVOTTE)
+            server.advertised = server.advertised + UserBpmReporter.PATTERN_EXTENSION
+            server.enqueueJson(song("s-1"))
+            server.enqueueJson(OK)
+
+            val result = uploader().upload(server.settings)
+
+            assertEquals(UserBpmUploadResult(sent = 1, skipped = 0, failed = 0), result)
+            val written = takeNonExtensionRequests(2).last().url
+            assertEquals("120", written.queryParameter("bpm"))
+            listOf("stepsPerBeat", "beatsPerBar", "tapped", "positions").forEach {
+                assertNull(it, written.queryParameter(it))
+            }
+        }
+
+    @Test
+    fun `a half-beat shape read from the account with its steps per beat is left alone`() =
+        runTest {
+            seed("s-1", 120, 1.5, GAVOTTE)
+            server.advertised = server.advertised + UserBpmReporter.PATTERN_EXTENSION
+            server.versions = mapOf(UserBpmReporter.PATTERN_EXTENSION to listOf(1, 2))
+            server.enqueueJson(song("s-1", userBpm = 120, deviation = 1.5, pattern = GAVOTTE_JSON))
+
+            val result = uploader().upload(server.settings)
+
+            assertEquals(UserBpmUploadResult(sent = 0, skipped = 1, failed = 0), result)
+        }
+
     private fun uploader(): UserBpmUploader =
         UserBpmUploader(
             db,
@@ -243,6 +292,7 @@ class UserBpmUploaderTest {
                 shape.tappedText(),
                 shape.positionsText(),
                 shape.positionDeviationsText(),
+                shape.stepsPerBeatOrNull(),
             )
         }
     }
@@ -255,6 +305,17 @@ class UserBpmUploaderTest {
         val POLSKA = BarShape(TapPattern.ONE_AND_THREE_IN_THREE, listOf(0.62), listOf(0.02))
         const val POLSKA_JSON =
             """{"beatsPerBar":3,"tapped":[1,3],"positions":[0.62],"positionDeviations":[0.02]}"""
+
+        val GAVOTTE =
+            BarShape(
+                TapPattern.GAVOTTE_THREE_AND_HALF,
+                TapPattern.GAVOTTE_THREE_AND_HALF.evenPositions(),
+                List(8) { 0.01 },
+            )
+        const val GAVOTTE_JSON =
+            """{"beatsPerBar":8,"stepsPerBeat":2,"tapped":[1,3,5,6,7,9,11,13,15],""" +
+                """"positions":[0.125,0.25,0.3125,0.375,0.5,0.625,0.75,0.875],"positionDeviations":[0.01,0.01,""" +
+                """0.01,0.01,0.01,0.01,0.01,0.01]}"""
 
         fun song(
             id: String,

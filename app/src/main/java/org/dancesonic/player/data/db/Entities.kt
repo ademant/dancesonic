@@ -70,12 +70,14 @@ data class TrackEntity(
     /**
      * The bar the listener tapped [userBpm] in (#170): beats per bar, the tapped beats (`1,3`), where the later tapped
      * beats fell as fractions of the bar (`0.62`), and their spreads. All four are set together, or all are null when
-     * every beat was tapped. Read them through [userBarShape].
+     * every beat was tapped. Read them through [userBarShape]. [userStepsPerBeat] is 2 when the tapped values are
+     * half-beat steps (#172), and null for whole beats.
      */
     val userBeatsPerBar: Int? = null,
     val userTappedBeats: String? = null,
     val userBeatPositions: String? = null,
     val userBeatPositionDeviations: String? = null,
+    val userStepsPerBeat: Int? = null,
     /** ReplayGain track gain in dB, from the server. Null when the file has none. */
     val trackGain: Double? = null,
     /** ReplayGain track peak, linear. Null when the file has none. */
@@ -327,7 +329,7 @@ data class OnsetsEntity(
 
 /** Where the listener's tapped beats fell in the bar, or null when none is stored or the stored values are invalid. */
 fun TrackEntity.userBarShape(): BarShape? =
-    BarShape.decode(userBeatsPerBar, userTappedBeats, userBeatPositions, userBeatPositionDeviations)
+    BarShape.decode(userBeatsPerBar, userTappedBeats, userBeatPositions, userBeatPositionDeviations, userStepsPerBeat)
 
 /** This row with [shape] as its bar shape, or with none when [shape] is null. */
 fun TrackEntity.withUserBarShape(shape: BarShape?): TrackEntity =
@@ -336,4 +338,5 @@ fun TrackEntity.withUserBarShape(shape: BarShape?): TrackEntity =
         userTappedBeats = shape?.tappedText(),
         userBeatPositions = shape?.positionsText(),
         userBeatPositionDeviations = shape?.positionDeviationsText(),
+        userStepsPerBeat = shape?.stepsPerBeatOrNull(),
     )

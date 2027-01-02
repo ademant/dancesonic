@@ -54,7 +54,7 @@ class UserBpmUploader(
 ) {
     /**
      * Uploads every stored personal tempo with its tap spread, and its bar shape when the server advertises
-     * [UserBpmReporter.PATTERN_EXTENSION]. Cancellation stops the whole pass.
+     * [UserBpmReporter.PATTERN_EXTENSION] at the version that shape needs. Cancellation stops the whole pass.
      */
     suspend fun upload(settings: ServerSettings): UserBpmUploadResult =
         withContext(io) {
@@ -95,15 +95,12 @@ class UserBpmUploader(
         val song = client.song(row.id)
         val accountBpm = song.userBpm?.takeIf { it in TEMPO_RANGE }
         if (accountBpm == null) {
-            return Upload(
-                row.deviationBpm,
-                row.barShape()?.takeIf { client.supports(UserBpmReporter.PATTERN_EXTENSION) },
-            )
+            return Upload(row.deviationBpm, client.storable(row.barShape()))
         }
         if (accountBpm != row.bpm) return null
         val accountSpread = song.userBpmDeviation?.takeIf { it in 0.0..MAX_USER_BPM_DEVIATION }
         val accountShape = song.userBpmPattern?.toBarShape()
-        val localShape = row.barShape()?.takeIf { client.supports(UserBpmReporter.PATTERN_EXTENSION) }
+        val localShape = client.storable(row.barShape())
         val addsSpread = accountSpread == null && row.deviationBpm != null
         val addsShape = accountShape == null && localShape != null
         // Adding one value to the account's tempo must not clear the other: keep what the account has.
@@ -113,6 +110,12 @@ class UserBpmUploader(
             null
         }
     }
+
+    /** [shape], or null when it is null or this server cannot store it. */
+    private suspend fun SubsonicClient.storable(shape: BarShape?): BarShape? =
+        shape?.takeIf {
+            supports(UserBpmReporter.PATTERN_EXTENSION, UserBpmReporter.patternVersionFor(it))
+        }
 
     /** The spread and bar shape to send with a stored tempo. */
     private data class Upload(

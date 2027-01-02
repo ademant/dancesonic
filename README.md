@@ -12,6 +12,9 @@ without a DanceBrainz match, stays playable and visible in the library.
 - **Library**: browse artists, albums and tracks from the server, with a local catalog cache.
 - **Dance view**: tracks grouped by dance type.
 - **Playlists**: course playlists kept on the phone.
+- **Tap tempo**: measure a personal BPM with whole-beat or half-beat patterns, including gavotte
+  rhythms; review the tap spread and where taps fall within the bar. Tap patterns are saved locally,
+  and synced when the server supports the required pattern extension version.
 - **Track detail**: from a track's Info button or the now-playing sheet, the track's facts
   (cover, title, release, artist, length, tempo), then its DanceBrainz entries:
   - **Dance**: tap to remove assigned dances or add new ones.

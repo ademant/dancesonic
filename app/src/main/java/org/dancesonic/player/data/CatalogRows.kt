@@ -212,6 +212,7 @@ private fun TrackEntity.withBarShapeOf(stored: TrackEntity): TrackEntity =
         userTappedBeats = stored.userTappedBeats,
         userBeatPositions = stored.userBeatPositions,
         userBeatPositionDeviations = stored.userBeatPositionDeviations,
+        userStepsPerBeat = stored.userStepsPerBeat,
     )
 
 internal fun artistName(raw: String?): String = raw.orEmpty().ifBlank { "Unknown artist" }

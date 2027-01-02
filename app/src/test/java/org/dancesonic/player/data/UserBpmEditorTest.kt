@@ -177,6 +177,46 @@ class UserBpmEditorTest {
             assertNull(db.trackDao().get("s-1")?.userBarShape())
         }
 
+    @Test
+    fun `a half-beat shape stays on the phone when the server stores whole-beat patterns only`() =
+        runTest {
+            seedTrack()
+            server.enqueueJson(OK)
+            val pattern = TapPattern.GAVOTTE_THREE_AND_HALF
+            val gavotte = BarShape(pattern, pattern.evenPositions(), List(8) { 0.01 })
+            // A server with pattern version 1 only.
+            val editor =
+                UserBpmEditor(
+                    db,
+                    currentServer = { server.settings },
+                    reporterFor = { UserBpmReporter(it, server.http) },
+                    scope = scope,
+                    io = dispatcher,
+                    sendsBarShape = { _, shape -> UserBpmReporter.patternVersionFor(shape) == 1 },
+                )
+
+            editor.set("s-1", TempoEstimate(120, 1.5, gavotte))
+
+            assertEquals(userBpmSavedShapeLocal(120), editor.message.first { it != null })
+            val row = db.trackDao().get("s-1")
+            assertEquals(gavotte, row?.userBarShape())
+            assertEquals(2, row?.userStepsPerBeat)
+            assertEquals(
+                gavotte,
+                db
+                    .trackDao()
+                    .storedUserBpms()
+                    .single()
+                    .barShape(),
+            )
+            assertNull(
+                server.server
+                    .takeRequest()
+                    .url
+                    .queryParameter("tapped"),
+            )
+        }
+
     private fun editor(sendsBarShape: Boolean = false): UserBpmEditor =
         UserBpmEditor(
             db,
@@ -184,7 +224,7 @@ class UserBpmEditorTest {
             reporterFor = { UserBpmReporter(it, server.http) },
             scope = scope,
             io = dispatcher,
-            sendsBarShape = { sendsBarShape },
+            sendsBarShape = { _, _ -> sendsBarShape },
         )
 
     private suspend fun seedTrack() {
