@@ -166,6 +166,7 @@ class RefreshTrackTest {
             POLSKA.tappedText(),
             POLSKA.positionsText(),
             POLSKA.positionDeviationsText(),
+            POLSKA.stepsPerBeatOrNull(),
         )
     }
 

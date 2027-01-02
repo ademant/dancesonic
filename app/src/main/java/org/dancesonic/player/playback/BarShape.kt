@@ -22,8 +22,11 @@ data class BarShape(
         require(positionDeviations.all { it in 0.0..MAX_POSITION_DEVIATION }) { "deviation out of range" }
     }
 
-    /** The tapped beats as stored and sent to folksonic: `1,3`. */
+    /** The tapped steps as stored and sent to folksonic: `1,3`. */
     fun tappedText(): String = pattern.tapped.joinToString(",")
+
+    /** The steps per beat as stored and sent: null for whole beats, which folksonic and v1 clients assume. */
+    fun stepsPerBeatOrNull(): Int? = pattern.stepsPerBeat.takeIf { it != 1 }
 
     /** The positions as stored and sent: `0.62`, rounded to [DECIMALS] places. */
     fun positionsText(): String = positions.joinToString(",") { rounded(it).toString() }
@@ -42,15 +45,17 @@ data class BarShape(
 
         private fun rounded(value: Double): Double = (value * SCALE).roundToLong() / SCALE
 
-        /** The shape from its parts, or null when they do not form a valid one. */
+        /** The shape from its parts, or null when they do not form a valid one. A null [stepsPerBeat] means 1. */
         fun of(
             beatsPerBar: Int?,
             tapped: List<Int>?,
             positions: List<Double>?,
             positionDeviations: List<Double>?,
+            stepsPerBeat: Int? = null,
         ): BarShape? {
             if (positions == null || positionDeviations == null) return null
-            val pattern = beatsPerBar?.let { beats -> tapped?.let { TapPattern.of(beats, it) } } ?: return null
+            val pattern =
+                beatsPerBar?.let { beats -> tapped?.let { TapPattern.of(beats, it, stepsPerBeat) } } ?: return null
             return try {
                 BarShape(pattern, positions, positionDeviations)
             } catch (_: IllegalArgumentException) {
@@ -58,18 +63,22 @@ data class BarShape(
             }
         }
 
-        /** The shape from its stored text columns, or null when any is missing or malformed. */
+        /**
+         * The shape from its stored columns, or null when any is missing or malformed. A null [stepsPerBeat] means 1.
+         */
         fun decode(
             beatsPerBar: Int?,
             tapped: String?,
             positions: String?,
             positionDeviations: String?,
+            stepsPerBeat: Int? = null,
         ): BarShape? =
             of(
                 beatsPerBar,
                 tapped?.let { text -> numbers(text) { it.toIntOrNull() } },
                 positions?.let { text -> numbers(text) { it.toDoubleOrNull() } },
                 positionDeviations?.let { text -> numbers(text) { it.toDoubleOrNull() } },
+                stepsPerBeat,
             )
 
         /** Comma-separated values, or null when any of them does not parse. */

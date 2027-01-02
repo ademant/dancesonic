@@ -198,20 +198,26 @@ interface TrackDao {
         deviation: Double?,
     )
 
-    /** Sets where the tapped beats fell in the bar (#170), or clears it with nulls. Written with [setUserBpm]. */
+    /**
+     * Sets where the tapped beats fell in the bar (#170), or clears it with nulls. Written with [setUserBpm].
+     * [stepsPerBeat] is null for whole beats (#172).
+     */
     @Query(
         """
         UPDATE track SET userBeatsPerBar = :beatsPerBar, userTappedBeats = :tapped,
-            userBeatPositions = :positions, userBeatPositionDeviations = :positionDeviations
+            userBeatPositions = :positions, userBeatPositionDeviations = :positionDeviations,
+            userStepsPerBeat = :stepsPerBeat
         WHERE id = :id
         """,
     )
+    @Suppress("LongParameterList") // One parameter per column of the shape; Room binds them by name.
     suspend fun setUserBarShape(
         id: String,
         beatsPerBar: Int?,
         tapped: String?,
         positions: String?,
         positionDeviations: String?,
+        stepsPerBeat: Int?,
     )
 
     /** Personal tempos tapped on this phone, for the one-time upload to the account. */
@@ -219,7 +225,7 @@ interface TrackDao {
         """
         SELECT id, userBpm AS bpm, userBpmDeviation AS deviationBpm, userBeatsPerBar AS beatsPerBar,
             userTappedBeats AS tappedBeats, userBeatPositions AS beatPositions,
-            userBeatPositionDeviations AS beatPositionDeviations
+            userBeatPositionDeviations AS beatPositionDeviations, userStepsPerBeat AS stepsPerBeat
         FROM track WHERE userBpm IS NOT NULL
         ORDER BY id
         """,
@@ -270,9 +276,11 @@ data class StoredUserBpm(
     val tappedBeats: String? = null,
     val beatPositions: String? = null,
     val beatPositionDeviations: String? = null,
+    val stepsPerBeat: Int? = null,
 ) {
     /** Where the tapped beats fell in the bar, or null when every beat was tapped. */
-    fun barShape(): BarShape? = BarShape.decode(beatsPerBar, tappedBeats, beatPositions, beatPositionDeviations)
+    fun barShape(): BarShape? =
+        BarShape.decode(beatsPerBar, tappedBeats, beatPositions, beatPositionDeviations, stepsPerBeat)
 }
 
 /** Stored song count and summed song duration (seconds) of one album. */

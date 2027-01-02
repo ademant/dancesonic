@@ -52,7 +52,7 @@ Legend: ✅ has it · ❌ does not · 🔶 partly · — not checked · **#N** D
 |---|---|---|---|---|---|---|
 | Browse by artist and album | ✅ | ✅ | ✅ | ✅ | ✅ | — |
 | Browse by dance (DanceBrainz hierarchy) | ✅ | ❌ | ❌ | ❌ | ❌ | DanceSonic's own focus |
-| DanceBrainz metadata, tempo taps, chapters, step taps | ✅ | ❌ | ❌ | ❌ | ❌ | DanceSonic's own focus |
+| DanceBrainz metadata, tempo taps (including half-beat gavotte patterns), chapters, step taps | ✅ | ❌ | ❌ | ❌ | ❌ | DanceSonic's own focus |
 | Playlists, with offline copies of albums and playlists | ✅ | ✅ | ✅ | ✅ | ✅ | — |
 | Search the library | ❌ | ✅ | ✅ | ✅ tracks | ✅ | **#197**, in the local database, works offline |
 | Favourites (Subsonic stars) | ❌ | ✅ | ✅ | ✅ Funkwhale favourites | ✅ | **#198**, the standard `star` / `unstar` / `getStarred2` |

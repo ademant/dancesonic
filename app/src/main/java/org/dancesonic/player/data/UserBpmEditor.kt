@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.dancesonic.player.data.db.DanceSonicDatabase
+import org.dancesonic.player.playback.BarShape
 import org.dancesonic.player.playback.PlaybackMath
 import org.dancesonic.player.playback.TempoEstimate
 import org.dancesonic.player.subsonic.ServerSettings
@@ -28,7 +29,8 @@ internal fun userBpmSavedShapeLocal(bpm: Int): String = "${userBpmSaved(bpm)}; b
 /**
  * Writes the listener's own tempo, tap spread and bar shape. The phone is updated first, so playback and the Library
  * change at once; the same values are then sent to folksonic, where they stay with the account rather than with the
- * song's library tempo. The bar shape is sent only when [sendsBarShape] says the server can store it.
+ * song's library tempo. The bar shape is sent only when [sendsBarShape] says the server can store that shape: a
+ * half-beat shape needs a newer pattern extension than a whole-beat one (#172).
  */
 class UserBpmEditor(
     private val database: DanceSonicDatabase,
@@ -36,7 +38,7 @@ class UserBpmEditor(
     private val reporterFor: (ServerSettings) -> UserBpmReporter,
     private val scope: CoroutineScope,
     private val io: CoroutineDispatcher = Dispatchers.IO,
-    private val sendsBarShape: suspend (ServerSettings) -> Boolean = { false },
+    private val sendsBarShape: suspend (ServerSettings, BarShape) -> Boolean = { _, _ -> false },
 ) {
     private val _message = MutableStateFlow<String?>(null)
 
@@ -75,6 +77,7 @@ class UserBpmEditor(
                         shape?.tappedText(),
                         shape?.positionsText(),
                         shape?.positionDeviationsText(),
+                        shape?.stepsPerBeatOrNull(),
                     )
                 }
             }
@@ -87,10 +90,9 @@ class UserBpmEditor(
                 try {
                     val shapeSent =
                         withContext(io) {
-                            val sendShape = sendsBarShape(settings)
-                            val shape = estimate?.barShape?.takeIf { sendShape }
+                            val shape = estimate?.barShape?.takeIf { sendsBarShape(settings, it) }
                             reporterFor(settings).set(trackId, estimate?.bpm, estimate?.deviationBpm, shape)
-                            sendShape
+                            shape != null
                         }
                     when {
                         estimate == null -> USER_BPM_CLEARED

@@ -33,7 +33,7 @@ class TapTempoEstimator(
 
     /** The longest gap in this pattern that still counts; a longer one is a pause. */
     val maxGapMs: Long
-        get() = MAX_GAP_MS * (0 until pattern.tapsPerBar).maxOf { pattern.beatsAfter(it) }
+        get() = (0 until pattern.tapsPerBar).maxOf { maxGapMs(it) }
 
     /** The current estimate, or null until there are enough taps. Limited to the range the player bar offers. */
     val estimate: TempoEstimate?
@@ -53,8 +53,7 @@ class TapTempoEstimator(
         lastTapMs = atMs
         if (previous == null) return null
         val gap = atMs - previous
-        // A gap spanning two beats may last twice as long as a one-beat gap before it counts as a pause.
-        if (gap !in MIN_GAP_MS..MAX_GAP_MS * pattern.beatsAfter(gaps.size)) {
+        if (gap !in minGapMs(gaps.size)..maxGapMs(gaps.size)) {
             gaps.clear()
             return null
         }
@@ -67,6 +66,19 @@ class TapTempoEstimator(
         gaps.clear()
         lastTapMs = null
     }
+
+    /**
+     * The longest gap after tap [index] of a bar: [MAX_GAP_MS] per beat it spans, so a gap over two beats may last
+     * twice as long before it counts as a pause, and a half-beat gap half as long.
+     */
+    private fun maxGapMs(index: Int): Long = MAX_GAP_MS * pattern.stepsAfter(index) / pattern.stepsPerBeat
+
+    /**
+     * The shortest gap after tap [index] of a bar: [MIN_GAP_MS], or its share for a gap shorter than a beat. At 160
+     * BPM a half beat lasts 187 ms, which is a beat and no double tap (#172).
+     */
+    private fun minGapMs(index: Int): Long =
+        MIN_GAP_MS * minOf(pattern.stepsAfter(index), pattern.stepsPerBeat) / pattern.stepsPerBeat
 
     private fun estimateOf(validGaps: List<Long>): TempoEstimate {
         val bars = validGaps.chunked(pattern.tapsPerBar).filter { it.size == pattern.tapsPerBar }

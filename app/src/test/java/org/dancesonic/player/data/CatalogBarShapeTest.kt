@@ -37,6 +37,26 @@ class CatalogBarShapeTest {
     }
 
     @Test
+    fun `a song's half-beat pattern keeps its steps per beat on the row`() {
+        val pattern = TapPattern.GAVOTTE_THREE_AND_HALF
+        val dto = UserBpmPatternDto(8, pattern.tapped, pattern.evenPositions(), List(8) { 0.01 }, stepsPerBeat = 2)
+        val track = SongDto(id = "s-1", userBpm = 120, userBpmPattern = dto).toTrack("al-1", "Ada", 1L)
+
+        assertEquals(2, track.userStepsPerBeat)
+        assertEquals(pattern, track.userBarShape()?.pattern)
+    }
+
+    @Test
+    fun `a half-beat pattern without its steps per beat is dropped, not read as whole beats`() {
+        val pattern = TapPattern.GAVOTTE_THREE_AND_HALF
+        val dto = UserBpmPatternDto(8, pattern.tapped, pattern.evenPositions(), List(8) { 0.01 })
+        val track = SongDto(id = "s-1", userBpm = 120, userBpmPattern = dto).toTrack("al-1", "Ada", 1L)
+
+        assertNull(track.userBarShape())
+        assertEquals(120, track.userBpm)
+    }
+
+    @Test
     fun `a pattern without a personal tempo is not stored`() {
         val track = SongDto(id = "s-1", userBpmPattern = patternDto).toTrack("al-1", "Ada", 1L)
 

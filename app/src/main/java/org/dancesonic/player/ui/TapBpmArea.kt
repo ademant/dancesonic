@@ -43,29 +43,56 @@ private fun deviationText(deviation: Double): String = "±${String.format(Locale
 /** A fraction of the bar, as it is shown: two decimals, US formatting. */
 private fun fraction(value: Double): String = String.format(Locale.US, "%.2f", value)
 
-/** How a pattern is named in the chooser: "Every beat", "Beats 1 and 3 in 3/4" or "Beat 1 in 3/4". */
+/**
+ * How a pattern is named in the chooser: "Every beat", "Beats 1 and 3 in 3/4", "Beat 1 in 3/4", or for a gavotte
+ * "Gavotte: every beat + 3½ (8 beats)".
+ */
 internal fun patternLabel(pattern: TapPattern): String =
     when {
         pattern == TapPattern.EVERY_BEAT -> "Every beat"
         pattern.tapsPerBar == 1 -> "Beat 1 in ${pattern.beatsPerBar}/4"
+        pattern.tapsEveryBeat() -> {
+            val offbeats = pattern.tapped.filter(pattern::isOffbeat).joinToString(" + ") { pattern.stepName(it) }
+            "Gavotte: every beat + $offbeats (${pattern.beatsPerBar} beats)"
+        }
         else -> {
-            val beats = pattern.tapped
-            "Beats ${beats.dropLast(1).joinToString(", ")} and ${beats.last()} in ${pattern.beatsPerBar}/4"
+            val steps = pattern.tapped.map { pattern.stepName(it) }
+            "Beats ${steps.dropLast(1).joinToString(", ")} and ${steps.last()} in ${pattern.beatsPerBar}/4"
         }
     }
 
+/** Whether a half-beat pattern taps every beat, so only its offbeats tell it apart. */
+private fun TapPattern.tapsEveryBeat(): Boolean =
+    stepsPerBeat > 1 && (1..stepsPerBar step stepsPerBeat).all { it in tapped }
+
 /**
- * One line per tapped beat after the first: where it fell in the bar, next to where it falls in an even bar, with the
- * spread of the taps. For example "Beat 3 at 0.62 of the bar (even 0.67) ±0.02".
+ * One line per tapped step after the first: where it fell in the bar, next to where it falls in an even bar, with the
+ * spread of the taps. For example "Beat 3 at 0.62 of the bar (even 0.67) ±0.02", or "Beat 3½ at 0.30 of the bar (even
+ * 0.31) ±0.02" for an offbeat.
  */
 internal fun shapeLines(shape: BarShape): List<String> {
     val even = shape.pattern.evenPositions()
     return shape.positions.indices.map { index ->
-        val beat = shape.pattern.tapped[index + 1]
-        "Beat $beat at ${fraction(shape.positions[index])} of the bar (even ${fraction(even[index])}) " +
-            "±${fraction(shape.positionDeviations[index])}"
+        val step = shape.pattern.tapped[index + 1]
+        "Beat ${shape.pattern.stepName(step)} at ${fraction(shape.positions[index])} of the bar " +
+            "(even ${fraction(even[index])}) ±${fraction(shape.positionDeviations[index])}"
     }
 }
+
+/**
+ * The lines of [shapeLines] to show. A half-beat pattern taps every beat, so its list is long and only the offbeats
+ * say something: unless [showAll], those alone are shown.
+ */
+internal fun visibleShapeLines(
+    shape: BarShape,
+    showAll: Boolean,
+): List<String> {
+    val lines = shapeLines(shape)
+    if (showAll || !shape.hasOffbeats()) return lines
+    return lines.filterIndexed { index, _ -> shape.pattern.isOffbeat(shape.pattern.tapped[index + 1]) }
+}
+
+private fun BarShape.hasOffbeats(): Boolean = pattern.tapped.any(pattern::isOffbeat)
 
 /**
  * A large tap target that guesses a tempo from the gaps between taps. The listener chooses what to tap: every beat,
@@ -128,9 +155,7 @@ internal fun TapBpmArea(
             savedBpm?.let { bpm ->
                 val spread = savedDeviation?.let { " ${deviationText(it)}" }.orEmpty()
                 Text("My BPM: $bpm$spread", style = MaterialTheme.typography.bodySmall)
-                savedShape?.let { shape ->
-                    shapeLines(shape).forEach { Text("Mine: $it", style = MaterialTheme.typography.bodySmall) }
-                }
+                savedShape?.let { ShapeLines(it, prefix = "Mine: ") }
             }
             // One button per row: beside each other they squeeze "Forget" into a one-character column on a phone.
             TextButton(onClick = { estimate?.let(onSet) }, enabled = estimate != null) { Text("Set my BPM") }
@@ -154,9 +179,7 @@ private fun TapReading(
         style = MaterialTheme.typography.headlineSmall,
     )
     estimate?.let { Text(deviationText(it.deviationBpm), style = MaterialTheme.typography.bodySmall) }
-    estimate?.barShape?.let { shape ->
-        shapeLines(shape).forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
-    }
+    estimate?.barShape?.let { ShapeLines(it) }
     Text(
         when {
             taps >= estimator.minTaps -> "$taps taps"
@@ -166,6 +189,19 @@ private fun TapReading(
         },
         style = MaterialTheme.typography.bodySmall,
     )
+}
+
+/** The lines of a bar shape, with a toggle between the offbeats alone and every tapped beat when there are offbeats. */
+@Composable
+private fun ShapeLines(
+    shape: BarShape,
+    prefix: String = "",
+) {
+    var showAll by remember(shape.pattern) { mutableStateOf(false) }
+    visibleShapeLines(shape, showAll).forEach { Text("$prefix$it", style = MaterialTheme.typography.bodySmall) }
+    if (shape.hasOffbeats()) {
+        TextButton(onClick = { showAll = !showAll }) { Text(if (showAll) "Show offbeats only" else "Show all beats") }
+    }
 }
 
 /** Chooses what the listener taps; changing it starts a new sequence. */

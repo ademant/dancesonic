@@ -150,6 +150,102 @@ class TapBpmAreaTest {
         composeRule.onNodeWithText("Tapping: Beats 1 and 3 in 3/4").assertIsDisplayed()
     }
 
+    @Test
+    fun `a gavotte tapped with its offbeat shows where the offbeat falls and can be set`() {
+        var now = 0L
+        var saved: TempoEstimate? = null
+        composeRule.setContent {
+            MaterialTheme {
+                Box(Modifier.width(320.dp)) {
+                    TapBpmArea(
+                        trackId = "s-1",
+                        savedBpm = null,
+                        onSet = { saved = it },
+                        onClear = {},
+                        message = null,
+                        nowMs = { now },
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithText("Tapping: Every beat").performClick()
+        composeRule.onNodeWithText("Gavotte: every beat + 3½ (8 beats)").performClick()
+        composeRule.onNodeWithText("Start on beat 1; tap 19 times").assertIsDisplayed()
+
+        // Two bars at 120 BPM, 250 ms per half beat, and the beat 1 after them.
+        val pattern = TapPattern.GAVOTTE_THREE_AND_HALF
+        val times = (0..1).flatMap { bar -> pattern.tapped.map { bar * 4_000L + (it - 1) * 250L } } + 8_000L
+        val tapArea = composeRule.onNodeWithContentDescription(TAP_DESCRIPTION)
+        times.forEach {
+            now = it
+            tapArea.performClick()
+        }
+
+        composeRule.onNodeWithText("120 BPM").assertIsDisplayed()
+        composeRule.onNodeWithText("Beat 3½ at 0.31 of the bar (even 0.31) ±0.00").assertIsDisplayed()
+        composeRule.onNodeWithText("Beat 2 at 0.13 of the bar (even 0.13) ±0.00").assertDoesNotExist()
+        // Set at once: the test clock runs on, and the reading clears itself after the longest gap (2.1 s here).
+        composeRule.onNodeWithText("Set my BPM").performClick()
+        assertEquals(120, saved?.bpm)
+        assertEquals(pattern, saved?.barShape?.pattern)
+        assertEquals(0.3125, saved?.barShape?.positions?.get(2) ?: -1.0, 0.0001)
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w360dp-h1200dp") // Tall enough for the full list and the toggle below it.
+    fun `a saved gavotte shows its offbeat, and every beat on request`() {
+        val pattern = TapPattern.GAVOTTE_THREE_AND_HALF
+        composeRule.setContent {
+            MaterialTheme {
+                Box(Modifier.width(320.dp)) {
+                    TapBpmArea(
+                        trackId = "s-1",
+                        savedBpm = 120,
+                        savedShape = BarShape(pattern, pattern.evenPositions(), List(8) { 0.0 }),
+                        onSet = {},
+                        onClear = {},
+                        message = null,
+                        nowMs = { 0L },
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("Tapping: Gavotte: every beat + 3½ (8 beats)").assertIsDisplayed()
+        composeRule.onNodeWithText("Mine: Beat 3½ at 0.31 of the bar (even 0.31) ±0.00").assertIsDisplayed()
+        composeRule.onNodeWithText("Mine: Beat 2 at 0.13 of the bar (even 0.13) ±0.00").assertDoesNotExist()
+        composeRule.onNodeWithText("Show all beats").performClick()
+        composeRule.onNodeWithText("Mine: Beat 2 at 0.13 of the bar (even 0.13) ±0.00").assertExists()
+        composeRule.onNodeWithText("Show offbeats only").performClick()
+        composeRule.onNodeWithText("Mine: Beat 2 at 0.13 of the bar (even 0.13) ±0.00").assertDoesNotExist()
+    }
+
+    @Test
+    fun `patterns are named by their beats and gavottes by their offbeat`() {
+        assertEquals("Every beat", patternLabel(TapPattern.EVERY_BEAT))
+        assertEquals("Beats 1 and 3 in 3/4", patternLabel(TapPattern.ONE_AND_THREE_IN_THREE))
+        assertEquals("Gavotte: every beat + 3½ (8 beats)", patternLabel(TapPattern.GAVOTTE_THREE_AND_HALF))
+        assertEquals("Gavotte: every beat + 4½ (8 beats)", patternLabel(TapPattern.GAVOTTE_FOUR_AND_HALF))
+    }
+
+    @Test
+    fun `a whole-beat shape shows every line, a half-beat shape its offbeats unless all are asked for`() {
+        val polska = BarShape(TapPattern.ONE_AND_THREE_IN_THREE, listOf(0.62), listOf(0.02))
+        val gavotte =
+            BarShape(
+                TapPattern.GAVOTTE_FOUR_AND_HALF,
+                TapPattern.GAVOTTE_FOUR_AND_HALF.evenPositions(),
+                List(8) { 0.01 },
+            )
+
+        assertEquals(shapeLines(polska), visibleShapeLines(polska, showAll = false))
+        assertEquals(
+            listOf("Beat 4½ at 0.44 of the bar (even 0.44) ±0.01"),
+            visibleShapeLines(gavotte, showAll = false),
+        )
+        assertEquals(8, visibleShapeLines(gavotte, showAll = true).size)
+    }
+
     private companion object {
         const val TAP_DESCRIPTION = "Tap the beat to guess this track's tempo"
     }
